@@ -342,7 +342,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     g.selectAll('text').data(lab).join('text').attr('x', (d) => d.x + rad(d.kg) + 3).attr('y', (d) => d.y + 3)
       .text((d) => d.c.replace('수협', '')).style('fill', (d) => (d.c === S.coop ? '#fff' : '#c9d4e1')).style('font-size', '11px').style('pointer-events', 'none')
       .style('paint-order', 'stroke').style('stroke', '#05080d').style('stroke-width', 3);
-    const n = svg.append('text').attr('x', W - 6).attr('y', H - 6).attr('text-anchor', 'end').style('fill', '#6b7a8d').style('font-size', '11px');
+    const n = svg.append('text').attr('x', W - 6).attr('y', H - 6).attr('text-anchor', 'end').style('fill', '#6b7a8d').style('font-size', '12px');
     n.text('점 크기 = ' + S.season + '년산 ' + TNAME[S.type] + ' 위판량 · 위치는 대략');
   }
 
