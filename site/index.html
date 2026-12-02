@@ -331,9 +331,16 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     const g = s.append('g');
     const path = g.append('path').attr('d', d).style('fill', 'none').style('stroke', 'none');
     const L = path.node().getTotalLength();
-    const tail = g.append('path').attr('d', d).style('fill', 'none').style('stroke', '#ff9a1f').style('stroke-width', 3).style('stroke-linecap', 'round')
-      .style('filter', 'drop-shadow(0 0 6px #ff9a1f) drop-shadow(0 0 2px #ffd08a)');
-    const glow = g.append('path').attr('d', d).style('fill', 'none').style('stroke', '#ff7a00').style('stroke-width', 9).style('stroke-linecap', 'round').style('opacity', 0.35).style('filter', 'blur(4px)');
+    // 꼬리: 머리 쪽은 굵고 밝게, 끝으로 갈수록 가늘고 흐리게 (짧은 선분 여러 개로 그림)
+    const N = 28;
+    const glowSeg = g.append('g').style('filter', 'blur(3px)');
+    const tailSeg = g.append('g').style('filter', 'drop-shadow(0 0 4px #ff9a1f)');
+    const segs = d3.range(N).map((i) => ({ i, f: 1 - i / N }));  // f: 1=머리, 0=꼬리 끝
+    const gl = glowSeg.selectAll('line').data(segs).join('line').style('stroke', '#ff7a00').style('stroke-linecap', 'round')
+      .style('stroke-width', (s) => 1 + 9 * s.f * s.f).style('opacity', (s) => 0.35 * s.f);
+    const tl = tailSeg.selectAll('line').data(segs).join('line').style('stroke-linecap', 'round')
+      .style('stroke', (s) => d3.interpolateRgb('#ff7a00', '#ffe2b0')(s.f * s.f))
+      .style('stroke-width', (s) => 0.4 + 4.2 * Math.pow(s.f, 1.6)).style('opacity', (s) => 0.15 + 0.85 * s.f);
     const head = g.append('circle').attr('r', 4.5).style('fill', '#fff4e0').style('filter', 'drop-shadow(0 0 6px #ff9a1f) drop-shadow(0 0 12px #ff7a00)');
     const TL = Math.min(260, L * 0.45), DUR = 1100;
     const t0 = performance.now();
@@ -342,9 +349,12 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
       const k = Math.min(1, (now - t0) / DUR), pos = ease(k) * L;
       const p = path.node().getPointAtLength(pos);
       head.attr('cx', p.x).attr('cy', p.y);
-      const st = Math.max(0, pos - TL);
-      [tail, glow].forEach((el) => el.attr('stroke-dasharray', `0 ${st} ${pos - st} ${L}`));
-      tail.style('opacity', 1 - Math.max(0, k - 0.85) * 4);
+      const st = Math.max(0, pos - TL), span = pos - st;
+      const pt = (q) => path.node().getPointAtLength(Math.max(0, q));
+      const pts = d3.range(N + 1).map((i) => pt(pos - (span * i) / N));
+      const fade = 1 - Math.max(0, k - 0.85) * 4;
+      [gl, tl].forEach((sel) => sel.attr('x1', (s) => pts[s.i].x).attr('y1', (s) => pts[s.i].y).attr('x2', (s) => pts[s.i + 1].x).attr('y2', (s) => pts[s.i + 1].y));
+      tailSeg.style('opacity', fade); glowSeg.style('opacity', fade);
       if (k < 1) requestAnimationFrame(step);
       else {
         // 도착: 주황 고리가 퍼지며 사라짐
@@ -352,8 +362,8 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
           .style('filter', 'drop-shadow(0 0 6px #ff9a1f)')
           .transition().duration(700).ease(d3.easeCubicOut).attr('r', 26).style('opacity', 0).remove();
         head.transition().duration(500).attr('r', 9).style('opacity', 0);
-        tail.transition().duration(400).style('opacity', 0);
-        glow.transition().duration(400).style('opacity', 0);
+        tailSeg.transition().duration(400).style('opacity', 0);
+        glowSeg.transition().duration(400).style('opacity', 0);
         setTimeout(() => g.remove(), 800);
       }
     };
