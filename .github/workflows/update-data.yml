@@ -1,0 +1,70 @@
+name: 물김 위판자료 매일 갱신
+
+on:
+  schedule:
+    - cron: "17 22 * * *"   # 매일 07:17 KST
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: 해양수산부 위판자료 수집 (물김만)
+        id: collect
+        continue-on-error: true
+        env:
+          MOF_SERVICE_KEY: ${{ secrets.MOF_SERVICE_KEY }}
+        run: python scripts/fetch_mof.py
+
+      - name: 바뀐 자료 저장(commit)
+        run: |
+          git config user.name "laver-bot"
+          git config user.email "laver-bot@users.noreply.github.com"
+          git add data/months site/data
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+          else
+            git commit -m "data: 물김 위판자료 갱신 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M')"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - name: 업로드 반영 대기
+        run: sleep 20
+      - id: deploy1
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: 실패 시 1분 뒤 재시도 대기
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 60
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+
+      - name: 수집 실패 알림
+        if: steps.collect.outcome == 'failure'
+        run: |
+          echo "::error::위판자료 수집 중 일부가 실패했습니다. 위 '해양수산부 위판자료 수집' 단계 기록을 확인하세요."
+          exit 1

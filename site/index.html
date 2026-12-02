@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIM NORI AUCTION TERMINAL</title>
+<meta name="description" content="전국 수협 물김 위판 현황 — 수협·김 종류·일자별 위판량과 kg단가, 매일 자동 갱신">
+<meta property="og:title" content="GIM NORI AUCTION TERMINAL">
+<meta property="og:description" content="전국 수협 물김(방사무늬김·곱창돌김) 일자별 위판량·kg단가 · 해양수산부 위탁판매현황">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2305080d'/%3E%3Cpath d='M10 44 L24 30 L34 38 L54 18' fill='none' stroke='%2319e68c' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;background:#020408}body{padding:10px;max-width:1400px;margin:0 auto}
+.tm{container-type:inline-size;--bg:#05080d;--pn:#0a1018;--ln:#1b2633;--tx:#c9d4e1;--mu:#6b7a8d;--gr:#19e68c;--rd:#ff4d5e;--am:#ffb020;--cy:#35d0ff;--vi:#b07cff;
+  background:var(--bg);color:var(--tx);font-family:ui-monospace,"JetBrains Mono","SFMono-Regular",Menlo,Consolas,monospace;font-size:12px;border-radius:10px;padding:8px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.tm *{box-sizing:border-box}
+.tm-top{display:flex;align-items:center;gap:10px;border:1px solid var(--ln);background:var(--pn);padding:6px 10px;border-radius:6px;overflow:hidden;flex-wrap:wrap}
+.tm-name{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.tm-title{font-family:"Pretendard","Inter","Helvetica Neue",Arial,sans-serif;font-size:22px;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 14px rgba(53,208,255,.45)}
+.tm-sub{font-size:12px;font-weight:700;color:var(--cy)}
+.tm-tickwrap{flex:1;min-width:160px;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.tm-tick{display:inline-block;white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.tm-tick{animation:tmscroll 40s linear infinite}}
+@keyframes tmscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tm-tick span{margin-right:32px;font-size:13px;font-weight:700}
+.tm-clock{color:var(--am);white-space:nowrap}
+.tm-src{margin:8px 0;color:var(--mu);border:1px solid var(--ln);background:var(--pn);padding:6px 10px;border-radius:6px;font-size:11px;line-height:1.6}
+.tm-src b{color:var(--tx)}
+.tm-auto{color:var(--gr);font-weight:700}
+.tm-lag{color:var(--am)}
+.tm-ctl{display:flex;align-items:center;gap:8px 12px;margin:8px 0;border:1px solid var(--ln);background:var(--pn);padding:7px 10px;border-radius:6px;flex-wrap:wrap}
+.tm-lbl{color:var(--mu);font-size:10px;letter-spacing:.08em}
+.tm-chips{display:flex;gap:6px;flex-wrap:wrap}
+.tm-chip,.tm-btn,.tm-selbox{font:inherit;background:transparent;color:var(--mu);border:1px solid var(--ln);border-radius:4px;padding:4px 9px;cursor:pointer}
+.tm-chip.on{color:var(--bg);background:var(--cy);border-color:var(--cy);font-weight:700}
+.tm-btn{color:var(--gr);border-color:var(--gr)}
+.tm-btn:hover{background:#0f2a1e}
+.tm-selbox{color:var(--tx);background:#0d1621;padding:4px 6px}
+.tm-range{flex:1;min-width:160px;accent-color:var(--gr)}
+.tm-sel{color:var(--gr);font-weight:700;min-width:92px}
+.tm-note{color:var(--am);font-size:10px;min-height:14px}
+.tm-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.tm-p{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;position:relative;min-width:0}
+.tm-h{display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:10px;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--ln);padding-bottom:5px;margin:0 0 6px}
+.tm-h b{color:var(--cy);font-weight:700}
+.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+@container (max-width:760px){.s4,.s5,.s7,.s8{grid-column:span 12}.tm-title{font-size:16px}.tm-name{flex-direction:column;gap:2px}}
+.tm-big{font-size:40px;line-height:1.05;font-weight:700;color:var(--gr);text-shadow:0 0 6px rgba(25,230,140,.45),0 0 16px rgba(25,230,140,.22)}
+.tm-big.dn{color:var(--rd);text-shadow:0 0 6px rgba(255,77,94,.45),0 0 16px rgba(255,77,94,.22)}
+.tm-unit{color:var(--mu);font-size:11px}
+.tm-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.tm-stat{border:1px solid var(--ln);border-radius:4px;padding:5px 7px}
+.tm-stat i{display:block;font-style:normal;color:var(--mu);font-size:10px}
+.tm-stat b{font-size:15px;color:var(--tx)}
+.up{color:var(--gr)}.dn{color:var(--rd)}
+.tm-chart{position:relative;min-height:210px}
+.tm-vol{position:relative;min-height:150px}
+.tm-legend{display:flex;gap:14px;font-size:10px;color:var(--mu);margin-top:2px}
+.tm-legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.tm-scroll{max-height:340px;overflow:auto}
+table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
+.tm-t th{position:sticky;top:0;background:var(--pn);color:var(--mu);font-weight:400;text-align:right;padding:4px 6px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:10px}
+.tm-t th:first-child,.tm-t td:first-child{text-align:left}
+.tm-t td{text-align:right;padding:4px 6px;border-bottom:1px solid #101a26;white-space:nowrap}
+.tm-t tr.click{cursor:pointer}
+.tm-t tr.click:hover td{background:#101a26}
+.tm-t tr.on td{background:#0f2a1e}
+.tm-t td.l{text-align:left}
+.tm-barcell{position:relative}
+.tm-barcell span{position:absolute;left:0;top:50%;height:6px;margin-top:-3px;border-radius:2px;background:linear-gradient(90deg,#0b6b45,var(--gr));opacity:.55}
+.tm-barcell b{position:relative;font-weight:400}
+.tm .tick text{fill:var(--mu);font-size:10px;font-family:inherit}
+.tm .domain{stroke:var(--ln)}
+.tm .tick line{stroke:#132030}
+.tm-tip{position:absolute;pointer-events:none;background:#0d1621;border:1px solid var(--cy);color:var(--tx);border-radius:4px;padding:4px 7px;font-size:11px;white-space:nowrap;z-index:3;box-shadow:0 0 12px rgba(53,208,255,.25)}
+.tm-empty{color:var(--mu);padding:20px 0;text-align:center}
+.tm-err{color:var(--rd)}
+.tm-foot{color:var(--mu);font-size:10px;margin-top:8px;line-height:1.6}
+.tm-menu{margin:8px 0;border:1px solid var(--ln);background:var(--pn);padding:8px 10px;border-radius:6px;display:flex;flex-direction:column;gap:8px}
+.tm-menu .tm-chips{gap:6px}
+.tm-menu .tm-chip{padding:7px 12px;font-size:13px}
+#c-type .tm-chip{font-weight:700;font-size:14px;padding:8px 16px}
+#c-coop .tm-chip{color:var(--tx)}
+#c-coop .tm-chip i{font-style:normal;color:var(--mu);font-size:10px;margin-left:4px}
+#c-coop .tm-chip.on i{color:#063040}
+.tm-list{display:flex;flex-direction:column;gap:4px}
+.tm-item{border:1px solid var(--ln);border-radius:6px;background:#0b121c;overflow:hidden}
+.tm-item.open{border-color:var(--cy)}
+.tm-rowbtn{all:unset;box-sizing:border-box;display:grid;grid-template-columns:118px 64px minmax(90px,1fr) 130px 120px 18px;align-items:center;gap:8px;width:100%;padding:9px 10px;cursor:pointer;font-size:13px}
+.tm-rowbtn:hover{background:#101a26}
+.tm-rowbtn:focus-visible{outline:2px solid var(--cy)}
+.tm-badge{border:1px solid var(--ln);border-radius:4px;padding:2px 6px;font-size:11px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-badge.t810301{color:#19e68c;border-color:#1d5a3e}.tm-badge.t810303{color:#ffb020;border-color:#5a4410}.tm-badge.t810300{color:#b07cff;border-color:#3f2c66}
+.tm-d{color:var(--cy);font-weight:700}
+.tm-c{color:#fff;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-kg,.tm-pr{text-align:right;white-space:nowrap}
+.tm-pr b{color:var(--gr);font-size:14px}
+.tm-pr small,.tm-kg small{color:var(--mu);font-size:10px;margin-left:2px}
+.tm-ch{display:block;font-size:10px;text-align:right}
+.tm-arr{color:var(--mu);transition:transform .15s}
+.tm-item.open .tm-arr{transform:rotate(90deg);color:var(--cy)}
+.tm-det{display:none;border-top:1px solid var(--ln);padding:4px 10px 8px;background:#070c13}
+.tm-item.open .tm-det{display:block}
+.tm-dayhead{color:var(--mu);font-size:10px;letter-spacing:.1em;margin:8px 2px 2px}
+.tm-more{font:inherit;width:100%;margin-top:6px;background:transparent;color:var(--cy);border:1px dashed var(--ln);border-radius:6px;padding:8px;cursor:pointer}
+@container (max-width:640px){
+  .tm-rowbtn{grid-template-columns:1fr auto 14px;grid-template-areas:"b d a" "c c a" "k p a";row-gap:3px;font-size:13px}
+  .tm-rowbtn .tm-badge{grid-area:b;justify-self:start}.tm-rowbtn .tm-d{grid-area:d}.tm-rowbtn .tm-c{grid-area:c}
+  .tm-rowbtn .tm-kg{grid-area:k;text-align:left}.tm-rowbtn .tm-pr{grid-area:p}.tm-rowbtn .tm-arr{grid-area:a}
+  .tm-menu .tm-chip{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<div class="tm" id="terminal">
+  <div class="tm-top">
+    <span class="tm-name"><b class="tm-title">GIM NORI AUCTION TERMINAL</b><span class="tm-sub">// 전국 수협 물김 위판</span></span>
+    <div class="tm-tickwrap"><div class="tm-tick" id="ticker"></div></div>
+    <span class="tm-clock" id="clock">—</span>
+  </div>
+
+  <p class="tm-src">해양수산부 일자별 위탁판매현황 · 최신 위판일 <b id="src-latest">—</b> · 수집 <b id="src-updated">—</b>
+    <br><span class="tm-auto">⟳ 매일 오전 7시(KST)경 자동 확인</span> · 공공데이터는 한 달치씩 매월 15일경 공표 <span class="tm-lag" id="src-lag"></span></p>
+
+  <nav class="tm-menu" aria-label="조회 조건">
+    <div class="tm-chips" id="c-type"></div>
+    <div class="tm-chips" id="c-coop"></div>
+    <div class="tm-chips" id="c-season"></div>
+  </nav>
+
+  <div class="tm-grid">
+    <section class="tm-p s12">
+      <p class="tm-h"><span>일자별 위판 · <b id="ls-sel">—</b></span><span>종류 · 일자 · 수협 · 위판량 · kg단가 │ 줄을 누르면 위판장별 내역</span></p>
+      <div class="tm-list" id="list"></div>
+    </section>
+
+    <section class="tm-p s8">
+      <p class="tm-h"><span>PRICE CURVE · <b id="pc-sel">—</b></span><span>일별 kg단가 · 클릭하면 그날 줄로 이동</span></p>
+      <div class="tm-chart" id="price"></div>
+      <div class="tm-legend"><span><i style="border-color:#19e68c"></i><span id="lg-cur">이번 시즌</span></span><span><i style="border-color:#6b7a8d;border-top-style:dashed"></i><span id="lg-prev">지난 시즌(같은 날짜)</span></span></div>
+    </section>
+
+    <section class="tm-p s4">
+      <p class="tm-h"><span>시즌 요약 · <b id="k-sel">—</b></span><span><span id="k-asof">—</span>까지</span></p>
+      <div class="tm-stats">
+        <div class="tm-stat"><i>누계 위판량 (톤)</i><b id="k-cum">—</b></div>
+        <div class="tm-stat"><i>전년 동기 대비</i><b id="k-cumyoy">—</b></div>
+        <div class="tm-stat"><i>누계 금액 (억원)</i><b id="k-amt">—</b></div>
+        <div class="tm-stat"><i>평균 kg단가 (원)</i><b id="k-avg">—</b></div>
+        <div class="tm-stat"><i>최근 위판일 kg단가</i><b id="k-last">—</b></div>
+        <div class="tm-stat"><i>위판일수</i><b id="k-days">—</b></div>
+      </div>
+    </section>
+
+    <section class="tm-p s12">
+      <p class="tm-h"><span>수협별 시즌 누계 · <b id="st-sel">—</b></span><span>전년 동기 = 지난 시즌 같은 날짜까지 · 줄을 누르면 그 수협 선택</span></p>
+      <div class="tm-scroll" id="season"></div>
+    </section>
+  </div>
+
+  <p class="tm-foot">물김 = 해양수산부 「일자별 위탁판매현황」의 수산물표준코드 8103xx 중 어종상태 '활어' 거래입니다(마른김·냉동 제외).
+    품목명은 수협 앱 표기로 바꿔 보여 줍니다: 김(810301) → 방사무늬김(참·슈퍼물김), 돌김(810303) → 잇바디돌김(곱창물김), 김류(810300) → 김류(미분류, 조합이 세부 품종을 적지 않은 거래).
+    위판량·금액은 같은 날 같은 수협의 여러 위판장을 합한 값이고, kg단가는 위판금액 ÷ 위판중량(물량 가중 평균)입니다. 원자료의 '위판단가(1kg)' 칸은 포대 단가를 총중량으로 나눈 값이라 쓰지 않습니다.
+    시즌은 10월~이듬해 5월이며, 해가 바뀌는 해 기준으로 '2026년산'처럼 부릅니다. 출처: 공공데이터포털 해양수산부_일자별위탁판매현황(GitHub Actions가 매일 자동 확인).</p>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const fI = d3.format(',.0f'), f1 = d3.format(',.1f');
+  const pct = (v) => (v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + d3.format('.1f')(v) + '%');
+  const TYPES = [['810301', '방사무늬김(참·슈퍼)'], ['810303', '잇바디돌김(곱창)'], ['810300', '김류(미분류)'], ['ALL', '전체']];
+  const TNAME = { ALL: '물김 전체', '810301': '방사무늬김', '810303': '곱창돌김', '810300': '김류(미분류)' };
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const PAGE = 60;
+  const S = { season: null, type: '810301', coop: 'ALL', shown: PAGE, open: new Set() };
+  let R = [], status = {};
+
+  const seasonOf = (d) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return m >= 7 ? y + 1 : y; };
+  const axisDate = (d, shift) => new Date(+d.slice(0, 4) + (shift || 0), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  const md = (d) => d.slice(5).replace('-', '.');
+  const typeOk = (r) => S.type === 'ALL' || r.tc === S.type;
+  const coopOk = (r) => S.coop === 'ALL' || r.coop === S.coop;
+  const selName = () => (S.coop === 'ALL' ? '전국' : S.coop) + ' · ' + TNAME[S.type];
+  const upTo = (x, d) => axisDate(x.date, 1) <= axisDate(d);
+  const sum = (g) => { const kg = d3.sum(g, (r) => r.kg), amt = d3.sum(g, (r) => r.amt); return { kg, amt, bags: d3.sum(g, (r) => r.bags), p: kg > 0 ? amt / kg : null, pmin: d3.min(g, (r) => r.pmin), pmax: d3.max(g, (r) => r.pmax) }; };
+  function daily(rows) { return Array.from(d3.rollup(rows, sum, (r) => r.date), ([date, v]) => ({ date, ...v })).sort((a, b) => d3.ascending(a.date, b.date)); }
+
+  function chip(label, on, fn, sub) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tm-chip' + (on ? ' on' : ''); b.textContent = label; if (sub) { const i = document.createElement('i'); i.textContent = sub; b.append(i); } b.setAttribute('aria-pressed', on); b.onclick = fn; return b; }
+  function buildMenu() {
+    const seasons = Array.from(new Set(R.map((r) => r.season))).sort((a, b) => b - a);
+    if (S.season == null) S.season = seasons[0];
+    $('c-type').replaceChildren(...TYPES.map(([c, n]) => chip(n, c === S.type, () => { S.type = c; reset(); })));
+    const base = R.filter((r) => r.season === S.season && typeOk(r));
+    const coops = d3.rollups(base, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop).sort((a, b) => b[1] - a[1]);
+    if (S.coop !== 'ALL' && !coops.find((c) => c[0] === S.coop)) coops.push([S.coop, 0]);
+    $('c-coop').replaceChildren(chip('전체 수협', S.coop === 'ALL', () => { S.coop = 'ALL'; reset(); }),
+      ...coops.map(([c, kg]) => chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); }, kg ? fI(kg / 1000) + 't' : '0t')));
+    $('c-season').replaceChildren(...seasons.map((s) => chip(s + '년산', s === S.season, () => { S.season = s; reset(); })));
+  }
+  const reset = () => { S.shown = PAGE; S.open.clear(); render(); };
+
+  function render() {
+    buildMenu();
+    ['ls-sel', 'pc-sel', 'k-sel', 'st-sel'].forEach((id) => { $(id).textContent = selName() + ' · ' + S.season + '년산'; });
+    $('lg-cur').textContent = S.season + '년산'; $('lg-prev').textContent = (S.season - 1) + '년산 (같은 날짜)';
+    const cur = R.filter((r) => r.season === S.season && typeOk(r) && coopOk(r));
+    const prv = R.filter((r) => r.season === S.season - 1 && typeOk(r) && coopOk(r));
+    list(cur); priceChart(daily(cur), daily(prv)); summary(cur, prv); seasonTable(); ticker();
+  }
+
+  // ---------- 일자별 목록 (같은 날·같은 수협·같은 종류를 합한 한 줄, 누르면 위판장별) ----------
+  function list(cur) {
+    const el = $('list'); el.replaceChildren();
+    const groups = d3.rollups(cur, (g) => ({ ...sum(g), rows: g }), (r) => r.date + '|' + r.coop + '|' + r.tc)
+      .map(([k, v]) => { const [date, coop, tc] = k.split('|'); return { key: k, date, coop, tc, ...v }; })
+      .sort((a, b) => d3.descending(a.date, b.date) || d3.descending(a.kg, b.kg));
+    // 직전 위판일 대비(같은 수협·같은 종류)
+    const prevBy = new Map();
+    d3.groups(groups, (g) => g.coop + '|' + g.tc).forEach(([, arr]) => { arr.sort((a, b) => d3.ascending(a.date, b.date)).forEach((g, i) => { prevBy.set(g.key, i > 0 ? arr[i - 1] : null); }); });
+    if (!groups.length) { empty(el, '선택한 조건의 위판 기록이 없습니다'); return; }
+    let lastDate = null;
+    groups.slice(0, S.shown).forEach((g) => {
+      if (S.coop === 'ALL' && g.date !== lastDate) {
+        const dayTot = sum(groups.filter((x) => x.date === g.date).flatMap((x) => x.rows));
+        const h = document.createElement('div'); h.className = 'tm-dayhead';
+        h.textContent = `${g.date} · 합계 ${fI(dayTot.kg)}kg · ${fI(dayTot.p)}원/kg`;
+        el.append(h); lastDate = g.date;
+      }
+      const it = document.createElement('div'); it.className = 'tm-item' + (S.open.has(g.key) ? ' open' : ''); it.id = 'it-' + g.key;
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-rowbtn'; btn.setAttribute('aria-expanded', S.open.has(g.key));
+      const pv = prevBy.get(g.key), ch = pv && pv.p ? ((g.p - pv.p) / pv.p) * 100 : null;
+      btn.innerHTML = `<span class="tm-badge t${g.tc}"></span><span class="tm-d"></span><span class="tm-c"></span><span class="tm-kg"></span><span class="tm-pr"></span><span class="tm-arr">›</span>`;
+      btn.children[0].textContent = TNAME[g.tc];
+      btn.children[1].textContent = md(g.date);
+      btn.children[2].textContent = g.coop;
+      btn.children[3].innerHTML = `${fI(g.kg)}<small>kg</small>`;
+      btn.children[4].innerHTML = `<b>${fI(g.p)}</b><small>원/kg</small>`;
+      if (ch != null) { const c = document.createElement('span'); c.className = 'tm-ch ' + (ch > 0 ? 'up' : ch < 0 ? 'dn' : ''); c.textContent = (ch > 0 ? '▲' : ch < 0 ? '▼' : '■') + pct(ch); btn.children[4].append(c); }
+      btn.onclick = () => { if (S.open.has(g.key)) S.open.delete(g.key); else S.open.add(g.key); it.classList.toggle('open'); btn.setAttribute('aria-expanded', S.open.has(g.key)); };
+      const det = document.createElement('div'); det.className = 'tm-det';
+      const mk = d3.rollups(g.rows, sum, (r) => r.market).sort((a, b) => b[1].kg - a[1].kg);
+      table(det, ['위판장', 'kg', '포대', '원/kg', '최저~최고'], mk.map(([m, a]) => ({ cells: [m, fI(a.kg), fI(a.bags), fI(a.p), fI(a.pmin) + '~' + fI(a.pmax)] }))
+        .concat(mk.length > 1 ? [{ cells: ['합계', fI(g.kg), fI(g.bags), fI(g.p), fI(g.pmin) + '~' + fI(g.pmax)] }] : []));
+      it.append(btn, det); el.append(it);
+    });
+    if (groups.length > S.shown) {
+      const more = document.createElement('button'); more.type = 'button'; more.className = 'tm-more';
+      more.textContent = `더 보기 (${fI(groups.length - S.shown)}줄 남음)`;
+      more.onclick = () => { S.shown += PAGE * 2; render(); };
+      el.append(more);
+    }
+  }
+  function jumpTo(date) {
+    const cur = R.filter((r) => r.season === S.season && typeOk(r) && coopOk(r));
+    const keys = Array.from(new Set(cur.map((r) => r.date))).sort().reverse();
+    const idx = d3.rollups(cur, () => 1, (r) => r.date + '|' + r.coop + '|' + r.tc).filter(([k]) => k.split('|')[0] >= date).length;
+    if (idx + 5 > S.shown) { S.shown = idx + 10; render(); }
+    const hit = document.querySelector(`[id^="it-${date}|"]`);
+    if (hit) { hit.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); hit.querySelector('button').focus({ preventScroll: true }); }
+    return keys;
+  }
+
+  // ---------- 차트 ----------
+  function priceChart(dc, dp) {
+    const el = $('price'); el.replaceChildren();
+    if (!dc.length && !dp.length) { empty(el); return; }
+    const W = el.clientWidth || 600, H = 220, m = { t: 10, r: 12, b: 22, l: 52 };
+    const x = d3.scaleTime().domain([new Date(S.season - 1, 9, 1), new Date(S.season, 4, 31)]).range([m.l, W - m.r]);
+    const all = dc.map((r) => r.p).concat(dp.map((r) => r.p)).filter((v) => v != null);
+    const y = d3.scaleLinear().domain(d3.extent(all)).nice().range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', selName() + ' 일별 kg단가 추이');
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(d3.timeMonth.every(1)).tickFormat(d3.timeFormat('%-m월')).tickSizeOuter(0));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(fI)).call((s) => s.select('.domain').remove());
+    const col = '#19e68c';
+    svg.append('path').datum(dp).attr('d', d3.line().x((r) => x(axisDate(r.date, 1))).y((r) => y(r.p))).style('fill', 'none').style('stroke', '#6b7a8d').style('stroke-width', 1.3).style('stroke-dasharray', '4 3');
+    if (dc.length) {
+      const gid = 'pg' + S.season;
+      const g = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+      g.append('stop').attr('offset', '0%').attr('stop-color', col).attr('stop-opacity', 0.3);
+      g.append('stop').attr('offset', '100%').attr('stop-color', col).attr('stop-opacity', 0);
+      svg.append('path').datum(dc).attr('d', d3.area().x((r) => x(axisDate(r.date))).y0(H - m.b).y1((r) => y(r.p))).attr('fill', `url(#${gid})`);
+      svg.append('path').datum(dc).attr('d', d3.line().x((r) => x(axisDate(r.date))).y((r) => y(r.p))).style('fill', 'none').style('stroke', col).style('stroke-width', 2).style('filter', reduce ? null : `drop-shadow(0 0 4px ${col})`);
+      svg.append('g').selectAll('circle').data(dc).join('circle').attr('cx', (r) => x(axisDate(r.date))).attr('cy', (r) => y(r.p)).attr('r', dc.length > 60 ? 1.4 : 2.2).style('fill', col);
+    }
+    const tip = d3.select(el).append('div').attr('class', 'tm-tip').style('opacity', 0);
+    const cross = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', '#35d0ff').style('stroke-opacity', 0).style('pointer-events', 'none');
+    const near = (arr, t, shift) => { let best = null, bd = 2.5 * 864e5; arr.forEach((r) => { const dd = Math.abs(axisDate(r.date, shift).getTime() - t); if (dd < bd) { bd = dd; best = r; } }); return best; };
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent').style('cursor', 'pointer')
+      .on('pointermove pointerenter', (ev) => {
+        const [px] = d3.pointer(ev, svg.node()); const t = x.invert(px).getTime();
+        const r = near(dc, t, 0), p = near(dp, t, 1);
+        cross.attr('x1', px).attr('x2', px).style('stroke-opacity', 0.6);
+        tip.style('opacity', 1).text(`${r ? r.date + ' · ' + fI(r.p) + '원/kg · ' + fI(r.kg) + 'kg' : '이번 시즌 위판 없음'}${p ? ' │ 지난 시즌 ' + md(p.date) + ' ' + fI(p.p) : ''}`);
+        const [ex, ey] = d3.pointer(ev, el); const w = tip.node().offsetWidth; let l = ex + 12; if (l + w > el.clientWidth) l = Math.max(0, ex - w - 12); tip.style('left', l + 'px').style('top', Math.max(0, ey - 30) + 'px');
+      })
+      .on('pointerleave', () => { cross.style('stroke-opacity', 0); tip.style('opacity', 0); })
+      .on('click', (ev) => { const [px] = d3.pointer(ev, svg.node()); const r = near(dc, x.invert(px).getTime(), 0); if (r) jumpTo(r.date); });
+  }
+
+  function summary(cur, prv) {
+    const dc = daily(cur);
+    if (!dc.length) { ['k-cum', 'k-cumyoy', 'k-amt', 'k-avg', 'k-last', 'k-days', 'k-asof'].forEach((id) => { $(id).textContent = '—'; }); return; }
+    const last = dc[dc.length - 1], t = sum(cur), pk = d3.sum(prv.filter((r) => upTo(r, last.date)), (r) => r.kg);
+    $('k-asof').textContent = last.date;
+    $('k-cum').textContent = fI(t.kg / 1000);
+    const cy = pk ? ((t.kg - pk) / pk) * 100 : null;
+    const el = $('k-cumyoy'); el.textContent = pk ? `${pct(cy)} (${fI(pk / 1000)}톤)` : '—'; el.className = cy > 0 ? 'up' : cy < 0 ? 'dn' : '';
+    $('k-amt').textContent = f1(t.amt / 1e8);
+    $('k-avg').textContent = fI(t.p);
+    $('k-last').textContent = `${fI(last.p)} (${md(last.date)})`;
+    $('k-days').textContent = dc.length + '일';
+  }
+
+  function table(el, head, rows) {
+    el.replaceChildren();
+    if (!rows.length) { empty(el); return; }
+    const t = document.createElement('table'); t.className = 'tm-t';
+    const tr = t.createTHead().insertRow(); head.forEach((h) => { const th = document.createElement('th'); th.textContent = h; tr.append(th); });
+    const tb = t.createTBody();
+    rows.forEach((r) => {
+      const row = tb.insertRow();
+      if (r.onclick) { row.className = 'click'; row.onclick = r.onclick; }
+      if (r.on) row.classList.add('on');
+      r.cells.forEach((c) => {
+        const td = row.insertCell();
+        if (c && typeof c === 'object') { if (c.bar != null) { td.className = 'tm-barcell'; const s = document.createElement('span'); s.style.width = Math.max(2, c.bar * 50) + '%'; const b = document.createElement('b'); b.textContent = c.t; td.append(s, b); } else td.textContent = c.t; if (c.cls) td.classList.add(c.cls); }
+        else td.textContent = c == null ? '—' : c;
+      });
+    });
+    el.append(t);
+  }
+  const empty = (el, msg) => { const p = document.createElement('p'); p.className = 'tm-empty'; p.textContent = msg || '선택한 조건의 위판 기록이 없습니다'; el.append(p); };
+  const delta = (v) => ({ t: pct(v), cls: v > 0 ? 'up' : v < 0 ? 'dn' : null });
+
+  function seasonTable() {
+    const el = $('season');
+    const curR = R.filter((r) => r.season === S.season && typeOk(r));
+    if (!curR.length) { el.replaceChildren(); empty(el); return; }
+    const asof = d3.max(curR, (r) => r.date);
+    const prvR = R.filter((r) => r.season === S.season - 1 && typeOk(r) && upTo(r, asof));
+    const pmap = d3.rollup(prvR, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop);
+    const agg = d3.rollups(curR, (g) => ({ ...sum(g), days: new Set(g.map((r) => r.date)).size, last: d3.max(g, (r) => r.date),
+      b: d3.sum(g.filter((r) => r.tc === '810301'), (r) => r.kg), gk: d3.sum(g.filter((r) => r.tc === '810303'), (r) => r.kg), e: d3.sum(g.filter((r) => r.tc === '810300'), (r) => r.kg) }), (r) => r.coop)
+      .sort((a, b) => b[1].kg - a[1].kg);
+    const mx = d3.max(agg, (x) => x[1].kg) || 1, split = S.type === 'ALL';
+    const head = ['수협', '누계 톤'].concat(split ? ['방사무늬', '곱창돌김', '미분류'] : []).concat(['금액(억원)', '평균 원/kg', '위판일수', '최근 위판일', '전년 동기 톤', '증감']);
+    const rows = agg.map(([coop, a]) => { const p = pmap.get(coop) || 0; return { on: coop === S.coop, onclick: () => { S.coop = coop === S.coop ? 'ALL' : coop; reset(); },
+      cells: [coop, { t: fI(a.kg / 1000), bar: a.kg / mx }].concat(split ? [fI(a.b / 1000), fI(a.gk / 1000), fI(a.e / 1000)] : []).concat([f1(a.amt / 1e8), fI(a.p), a.days, md(a.last), p ? fI(p / 1000) : '—', delta(p ? ((a.kg - p) / p) * 100 : null)]) }; });
+    const t = sum(curR), tp = d3.sum(Array.from(pmap.values()));
+    const sb = (c) => fI(d3.sum(agg, (x) => x[1][c]) / 1000);
+    rows.push({ cells: ['합계', fI(t.kg / 1000)].concat(split ? [sb('b'), sb('gk'), sb('e')] : []).concat([f1(t.amt / 1e8), fI(t.p), '', md(asof), tp ? fI(tp / 1000) : '—', delta(tp ? ((t.kg - tp) / tp) * 100 : null)]) });
+    table(el, head, rows);
+  }
+
+  function ticker() {
+    const el = $('ticker'); el.replaceChildren();
+    const last = status.latest_date; if (!last) return;
+    const items = [];
+    ['810301', '810303'].forEach((tc) => {
+      const dd = daily(R.filter((r) => r.tc === tc && r.season === seasonOf(last)));
+      const r = dd[dd.length - 1], p = dd[dd.length - 2];
+      if (r) items.push({ text: `${TNAME[tc]} 전국 ${fI(r.p)}원/kg`, ch: p && p.p ? ((r.p - p.p) / p.p) * 100 : null, tail: `${fI(r.kg)}kg [${md(r.date)}]` });
+    });
+    d3.rollups(R.filter((r) => r.date === last), sum, (r) => r.coop).sort((a, b) => b[1].kg - a[1].kg).slice(0, 6)
+      .forEach(([c, a]) => items.push({ text: `${c} ${fI(a.p)}원/kg`, ch: null, tail: `${fI(a.kg)}kg` }));
+    for (let k = 0; k < 2; k++) items.forEach((it) => {
+      const s = document.createElement('span');
+      s.textContent = `${it.text} ${it.ch > 0 ? '▲' : it.ch < 0 ? '▼' : '■'}${it.ch == null ? '' : pct(it.ch)} · ${it.tail}`;
+      s.style.color = it.ch > 0 ? '#19e68c' : it.ch < 0 ? '#ff4d5e' : '#c9d4e1';
+      el.append(s);
+    });
+  }
+
+  const clk = () => { $('clock').textContent = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul', hour12: false }).slice(0, 16) + ' KST'; };
+  clk(); setInterval(clk, 15000);
+  let rz, lw = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lw) return; lw = window.innerWidth; clearTimeout(rz); rz = setTimeout(() => R.length && render(), 150); });
+
+  Promise.all([
+    fetch('data/laver_daily.csv', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }),
+    fetch('data/status.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+  ]).then(([text, st]) => {
+    status = st || {};
+    R = d3.csvParse(text, (r) => ({ date: r.date, coop: r.coop, market: r.market, tc: r.type_code, type: r.type, bags: +r.bags, kg: +r.kg, amt: +r.amount, lots: +r.lots, pmin: +r.pmin, pmax: +r.pmax, season: seasonOf(r.date) }))
+      .filter((r) => r.kg > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.date));
+    if (!status.latest_date) status.latest_date = d3.max(R, (r) => r.date);
+    $('src-latest').textContent = status.latest_date || '—';
+    $('src-updated').textContent = status.updated_at || '—';
+    if (status.latest_date) {
+      const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+      const lm = new Date(+status.latest_date.slice(0, 4), +status.latest_date.slice(5, 7) - 1, 1);
+      const nx = new Date(lm.getFullYear(), lm.getMonth() + 1, 1), pub = new Date(nx.getFullYear(), nx.getMonth() + 1, 15);
+      if (now >= new Date(nx.getFullYear(), nx.getMonth() + 1, 1)) $('src-lag').textContent = `→ ${nx.getMonth() + 1}월 위판분은 ${pub.getMonth() + 1}월 ${pub.getDate()}일경 공표 예정`;
+    }
+    if (!R.length) { empty($('list'), '아직 수집된 자료가 없습니다 — GitHub Actions 첫 실행을 기다려 주세요'); return; }
+    // 이번 시즌에 방사무늬김이 아직 없으면(곱창 철) 곱창돌김부터 보여 줌
+    const s0 = d3.max(R, (r) => r.season);
+    if (!R.some((r) => r.season === s0 && r.tc === S.type)) S.type = R.some((r) => r.season === s0 && r.tc === '810303') ? '810303' : 'ALL';
+    render();
+  }).catch((e) => {
+    const p = document.createElement('p'); p.className = 'tm-err'; p.textContent = 'DATA LOAD FAILED · 자료를 불러오지 못했습니다 (' + e.message + ')'; $('list').append(p);
+  });
+})();
+</script>
+</body>
+</html>
