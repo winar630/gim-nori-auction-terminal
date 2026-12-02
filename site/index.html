@@ -223,7 +223,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     const items = [chip('전체 수협', S.coop === 'ALL', () => { S.coop = 'ALL'; reset(); })];
     groups.forEach((g) => {
       const l = document.createElement('span'); l.className = 'tm-prov'; l.textContent = g.pv; items.push(l);
-      g.cs.forEach((c) => items.push(chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); })));
+      g.cs.forEach((c) => { const b = chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); }); b.dataset.coop = c; items.push(b); });
     });
     $('c-coop').replaceChildren(...items);
     $('c-season').replaceChildren(...seasons.map((s) => chip(s + '년산', s === S.season, () => { S.season = s; reset(); })));
@@ -237,6 +237,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     const cur = R.filter((r) => r.season === S.season && typeOk(r) && coopOk(r));
     const prv = R.filter((r) => r.season === S.season - 1 && typeOk(r) && coopOk(r));
     list(cur); mapChart(); priceChart(daily(cur), daily(prv)); summary(cur, prv); seasonTable(); ticker();
+    comet();
   }
 
   // ---------- 일자별 목록: 처음 10줄, 아래로 스크롤하면 20줄씩 더 ----------
@@ -297,6 +298,68 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     if (hit) { const box = $('list'); box.scrollTo({ top: hit.offsetTop - box.offsetTop - 40, behavior: reduce ? 'auto' : 'smooth' }); hit.querySelector('button').focus({ preventScroll: true }); }
   }
 
+
+  // ---------- 선택한 수협 버튼 → 지도 위치로 날아가는 주황 혜성 ----------
+  let cometTimer = null, cometFor = null;
+  function comet() {
+    clearInterval(cometTimer);
+    if (reduce || S.coop === 'ALL') { cometFor = null; return; }
+    const go = () => fireComet(S.coop);
+    if (cometFor !== S.coop) { cometFor = S.coop; setTimeout(go, 120); }
+    cometTimer = setInterval(go, 6000);  // 선택되어 있는 동안 6초마다 다시
+  }
+  function fireComet(coop) {
+    const btn = document.querySelector(`#c-coop [data-coop="${CSS.escape(coop)}"]`);
+    const dot = document.querySelector(`#map circle[data-coop="${CSS.escape(coop)}"]`);
+    if (!btn || !dot) return;
+    const sx = window.scrollX, sy = window.scrollY;
+    const a = btn.getBoundingClientRect(), b = dot.getBoundingClientRect();
+    const x0 = a.left + a.width / 2 + sx, y0 = a.bottom + sy - 2, x1 = b.left + b.width / 2 + sx, y1 = b.top + b.height / 2 + sy;
+    let fx = document.getElementById('tm-fx');
+    if (!fx) {
+      fx = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); fx.id = 'tm-fx';
+      Object.assign(fx.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', zIndex: 50, overflow: 'visible' });
+      document.body.append(fx);
+    }
+    fx.setAttribute('width', document.documentElement.scrollWidth); fx.setAttribute('height', document.documentElement.scrollHeight);
+    const s = d3.select(fx);
+    // 궤도: 두 점 사이를 바깥쪽으로 휘는 곡선
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+    const bend = Math.min(220, len * 0.35) * (x1 > x0 ? -1 : 1);
+    const cx = (x0 + x1) / 2 + (-dy / len) * bend, cy = (y0 + y1) / 2 + (dx / len) * bend;
+    const d = `M${x0},${y0} Q${cx},${cy} ${x1},${y1}`;
+    const g = s.append('g');
+    const path = g.append('path').attr('d', d).style('fill', 'none').style('stroke', 'none');
+    const L = path.node().getTotalLength();
+    const tail = g.append('path').attr('d', d).style('fill', 'none').style('stroke', '#ff9a1f').style('stroke-width', 3).style('stroke-linecap', 'round')
+      .style('filter', 'drop-shadow(0 0 6px #ff9a1f) drop-shadow(0 0 2px #ffd08a)');
+    const glow = g.append('path').attr('d', d).style('fill', 'none').style('stroke', '#ff7a00').style('stroke-width', 9).style('stroke-linecap', 'round').style('opacity', 0.35).style('filter', 'blur(4px)');
+    const head = g.append('circle').attr('r', 4.5).style('fill', '#fff4e0').style('filter', 'drop-shadow(0 0 6px #ff9a1f) drop-shadow(0 0 12px #ff7a00)');
+    const TL = Math.min(260, L * 0.45), DUR = 1100;
+    const t0 = performance.now();
+    const ease = d3.easeCubicInOut;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / DUR), pos = ease(k) * L;
+      const p = path.node().getPointAtLength(pos);
+      head.attr('cx', p.x).attr('cy', p.y);
+      const st = Math.max(0, pos - TL);
+      [tail, glow].forEach((el) => el.attr('stroke-dasharray', `0 ${st} ${pos - st} ${L}`));
+      tail.style('opacity', 1 - Math.max(0, k - 0.85) * 4);
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        // 도착: 주황 고리가 퍼지며 사라짐
+        g.append('circle').attr('cx', x1).attr('cy', y1).attr('r', 4).style('fill', 'none').style('stroke', '#ff9a1f').style('stroke-width', 2.5)
+          .style('filter', 'drop-shadow(0 0 6px #ff9a1f)')
+          .transition().duration(700).ease(d3.easeCubicOut).attr('r', 26).style('opacity', 0).remove();
+        head.transition().duration(500).attr('r', 9).style('opacity', 0);
+        tail.transition().duration(400).style('opacity', 0);
+        glow.transition().duration(400).style('opacity', 0);
+        setTimeout(() => g.remove(), 800);
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
   // ---------- 지도: 수협 위치(대략) · 점 크기 = 이 시즌·종류 위판량 · 누르면 그 수협 선택 ----------
   const LOC = { '고흥군수협': [127.33, 34.52], '나로도수협': [127.47, 34.46], '해남군수협': [126.55, 34.40], '진도군수협': [126.27, 34.47], '완도금일수협': [127.03, 34.34], '완도소안수협': [126.64, 34.16],
     '신안군수협': [126.25, 34.86], '목포수협': [126.40, 34.80], '장흥군수협': [126.93, 34.52], '강진군수협': [126.77, 34.56], '여수수협': [127.70, 34.74], '거문도수협': [127.31, 34.03],
@@ -326,7 +389,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     const tip = d3.select(el).append('div').attr('class', 'tm-tip').style('opacity', 0);
     const g = svg.append('g');
     const pts = coops.map((c) => ({ c, x: proj(LOC[c])[0], y: proj(LOC[c])[1], kg: kg.get(c) || 0, last: last.get(c) })).sort((a, b) => b.kg - a.kg);
-    g.selectAll('circle').data(pts).join('circle')
+    g.selectAll('circle').data(pts).join('circle').attr('data-coop', (d) => d.c)
       .attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('r', (d) => rad(d.kg))
       .style('fill', (d) => (d.c === S.coop ? '#35d0ff' : '#19e68c')).style('fill-opacity', (d) => (S.coop === 'ALL' || d.c === S.coop ? 0.55 : 0.2))
       .style('stroke', (d) => (d.c === S.coop ? '#fff' : '#19e68c')).style('stroke-width', (d) => (d.c === S.coop ? 2 : 1)).style('cursor', 'pointer')
