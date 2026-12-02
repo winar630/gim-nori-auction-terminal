@@ -367,6 +367,16 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
       svg.append('path').datum(dc).attr('d', d3.area().x((r) => x(axisDate(r.date))).y0(H - m.b).y1((r) => y(r.p))).attr('fill', `url(#${gid})`);
       svg.append('path').datum(dc).attr('d', d3.line().x((r) => x(axisDate(r.date))).y((r) => y(r.p))).style('fill', 'none').style('stroke', col).style('stroke-width', 2).style('filter', reduce ? null : `drop-shadow(0 0 4px ${col})`);
       svg.append('g').selectAll('circle').data(dc).join('circle').attr('cx', (r) => x(axisDate(r.date))).attr('cy', (r) => y(r.p)).attr('r', dc.length > 60 ? 1.4 : 2.2).style('fill', col);
+      // 녹색 선을 따라 왼쪽→오른쪽으로 흐르는 흰 점
+      if (!reduce && dc.length > 1) {
+        const lineD = d3.line().x((r) => x(axisDate(r.date))).y((r) => y(r.p))(dc);
+        const dur = Math.max(3, Math.min(8, dc.length / 12)) + 's';
+        [[7, 0.35, 'blur(3px)'], [2.6, 1, null]].forEach(([rr, op, flt]) => {
+          const dot = svg.append('circle').attr('r', rr).style('fill', '#ffffff').style('opacity', op).style('pointer-events', 'none')
+            .style('filter', flt || `drop-shadow(0 0 4px ${col}) drop-shadow(0 0 2px #ffffff)`);
+          dot.append('animateMotion').attr('dur', dur).attr('repeatCount', 'indefinite').attr('path', lineD).attr('rotate', '0');
+        });
+      }
     }
     const tip = d3.select(el).append('div').attr('class', 'tm-tip').style('opacity', 0);
     const cross = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', '#35d0ff').style('stroke-opacity', 0).style('pointer-events', 'none');
