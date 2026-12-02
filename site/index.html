@@ -131,12 +131,12 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
 
   <div class="tm-grid">
     <section class="tm-p s12">
-      <p class="tm-h"><span>일자별 위판 · <b id="ls-sel">—</b></span><span>종류 · 일자 · 수협 · 위판량 · kg단가 │ 줄을 누르면 위판장별 내역</span></p>
+      <p class="tm-h"><span>일자별 위판 · <b id="ls-sel">—</b></span><span>종류 · 일자 · 수협 · 위판량(망) · 단가(원/망) │ 줄을 누르면 위판장별 내역</span></p>
       <div class="tm-list" id="list"></div>
     </section>
 
     <section class="tm-p s8">
-      <p class="tm-h"><span>PRICE CURVE · <b id="pc-sel">—</b></span><span>일별 kg단가 · 클릭하면 그날 줄로 이동</span></p>
+      <p class="tm-h"><span>PRICE CURVE · <b id="pc-sel">—</b></span><span>일별 망당 단가 · 클릭하면 그날 줄로 이동</span></p>
       <div class="tm-chart" id="price"></div>
       <div class="tm-legend"><span><i style="border-color:#19e68c"></i><span id="lg-cur">이번 시즌</span></span><span><i style="border-color:#6b7a8d;border-top-style:dashed"></i><span id="lg-prev">지난 시즌(같은 날짜)</span></span></div>
     </section>
@@ -144,11 +144,11 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
     <section class="tm-p s4">
       <p class="tm-h"><span>시즌 요약 · <b id="k-sel">—</b></span><span><span id="k-asof">—</span>까지</span></p>
       <div class="tm-stats">
-        <div class="tm-stat"><i>누계 위판량 (톤)</i><b id="k-cum">—</b></div>
+        <div class="tm-stat"><i>누계 위판량 (망)</i><b id="k-cum">—</b></div>
         <div class="tm-stat"><i>전년 동기 대비</i><b id="k-cumyoy">—</b></div>
         <div class="tm-stat"><i>누계 금액 (억원)</i><b id="k-amt">—</b></div>
-        <div class="tm-stat"><i>평균 kg단가 (원)</i><b id="k-avg">—</b></div>
-        <div class="tm-stat"><i>최근 위판일 kg단가</i><b id="k-last">—</b></div>
+        <div class="tm-stat"><i>평균 단가 (원/망)</i><b id="k-avg">—</b></div>
+        <div class="tm-stat"><i>최근 위판일 단가 (원/망)</i><b id="k-last">—</b></div>
         <div class="tm-stat"><i>위판일수</i><b id="k-days">—</b></div>
       </div>
     </section>
@@ -161,7 +161,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
 
   <p class="tm-foot">물김 = 해양수산부 「일자별 위탁판매현황」의 수산물표준코드 8103xx 중 어종상태 '활어' 거래입니다(마른김·냉동 제외).
     품목명은 수협 앱 표기로 바꿔 보여 줍니다: 김(810301) → 방사무늬김(참·슈퍼물김), 돌김(810303) → 잇바디돌김(곱창물김), 김류(810300) → 김류(미분류, 조합이 세부 품종을 적지 않은 거래).
-    위판량·금액은 같은 날 같은 수협의 여러 위판장을 합한 값이고, kg단가는 위판금액 ÷ 위판중량(물량 가중 평균)입니다. 원자료의 '위판단가(1kg)' 칸은 포대 단가를 총중량으로 나눈 값이라 쓰지 않습니다.
+    위판량·금액은 같은 날 같은 수협의 여러 위판장을 합한 값이고, 1망은 120kg이고, 물량은 위판중량 ÷ 120, 단가는 위판금액 ÷ 위판중량 × 120(망당 원, 물량 가중 평균)입니다. 원자료의 '위판단가(1kg)' 칸은 포대 단가를 총중량으로 나눈 값이라 쓰지 않습니다.
     시즌은 10월~이듬해 5월이며, 해가 바뀌는 해 기준으로 '2026년산'처럼 부릅니다. 출처: 공공데이터포털 해양수산부_일자별위탁판매현황(GitHub Actions가 매일 자동 확인).</p>
 </div>
 
@@ -184,7 +184,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
   const coopOk = (r) => S.coop === 'ALL' || r.coop === S.coop;
   const selName = () => (S.coop === 'ALL' ? '전국' : S.coop) + ' · ' + TNAME[S.type];
   const upTo = (x, d) => axisDate(x.date, 1) <= axisDate(d);
-  const sum = (g) => { const kg = d3.sum(g, (r) => r.kg), amt = d3.sum(g, (r) => r.amt); return { kg, amt, bags: d3.sum(g, (r) => r.bags), p: kg > 0 ? amt / kg : null, pmin: d3.min(g, (r) => r.pmin), pmax: d3.max(g, (r) => r.pmax) }; };
+  const sum = (g) => { const kg = d3.sum(g, (r) => r.kg), amt = d3.sum(g, (r) => r.amt); return { kg, amt, bags: d3.sum(g, (r) => r.bags), p: kg > 0 ? (amt / kg) * 120 : null, pmin: d3.min(g, (r) => r.pmin) * 120, pmax: d3.max(g, (r) => r.pmax) * 120 }; };
   function daily(rows) { return Array.from(d3.rollup(rows, sum, (r) => r.date), ([date, v]) => ({ date, ...v })).sort((a, b) => d3.ascending(a.date, b.date)); }
 
   function chip(label, on, fn, sub) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tm-chip' + (on ? ' on' : ''); b.textContent = label; if (sub) { const i = document.createElement('i'); i.textContent = sub; b.append(i); } b.setAttribute('aria-pressed', on); b.onclick = fn; return b; }
@@ -196,7 +196,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
     const coops = d3.rollups(base, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop).sort((a, b) => b[1] - a[1]);
     if (S.coop !== 'ALL' && !coops.find((c) => c[0] === S.coop)) coops.push([S.coop, 0]);
     $('c-coop').replaceChildren(chip('전체 수협', S.coop === 'ALL', () => { S.coop = 'ALL'; reset(); }),
-      ...coops.map(([c, kg]) => chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); }, kg ? fI(kg / 1000) + 't' : '0t')));
+      ...coops.map(([c, kg]) => chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); }, kg ? fI(kg / 120) + '망' : '0망')));
     $('c-season').replaceChildren(...seasons.map((s) => chip(s + '년산', s === S.season, () => { S.season = s; reset(); })));
   }
   const reset = () => { S.shown = PAGE; S.open.clear(); render(); };
@@ -225,7 +225,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
       if (S.coop === 'ALL' && g.date !== lastDate) {
         const dayTot = sum(groups.filter((x) => x.date === g.date).flatMap((x) => x.rows));
         const h = document.createElement('div'); h.className = 'tm-dayhead';
-        h.textContent = `${g.date} · 합계 ${fI(dayTot.kg)}kg · ${fI(dayTot.p)}원/kg`;
+        h.textContent = `${g.date} · 합계 ${fI(dayTot.kg / 120)}망 · ${fI(dayTot.p)}원/망`;
         el.append(h); lastDate = g.date;
       }
       const it = document.createElement('div'); it.className = 'tm-item' + (S.open.has(g.key) ? ' open' : ''); it.id = 'it-' + g.key;
@@ -235,14 +235,14 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
       btn.children[0].textContent = TNAME[g.tc];
       btn.children[1].textContent = md(g.date);
       btn.children[2].textContent = g.coop;
-      btn.children[3].innerHTML = `${fI(g.kg)}<small>kg</small>`;
-      btn.children[4].innerHTML = `<b>${fI(g.p)}</b><small>원/kg</small>`;
+      btn.children[3].innerHTML = `${fI(g.kg / 120)}<small>망</small>`;
+      btn.children[4].innerHTML = `<b>${fI(g.p)}</b><small>원/망</small>`;
       if (ch != null) { const c = document.createElement('span'); c.className = 'tm-ch ' + (ch > 0 ? 'up' : ch < 0 ? 'dn' : ''); c.textContent = (ch > 0 ? '▲' : ch < 0 ? '▼' : '■') + pct(ch); btn.children[4].append(c); }
       btn.onclick = () => { if (S.open.has(g.key)) S.open.delete(g.key); else S.open.add(g.key); it.classList.toggle('open'); btn.setAttribute('aria-expanded', S.open.has(g.key)); };
       const det = document.createElement('div'); det.className = 'tm-det';
       const mk = d3.rollups(g.rows, sum, (r) => r.market).sort((a, b) => b[1].kg - a[1].kg);
-      table(det, ['위판장', 'kg', '포대', '원/kg', '최저~최고'], mk.map(([m, a]) => ({ cells: [m, fI(a.kg), fI(a.bags), fI(a.p), fI(a.pmin) + '~' + fI(a.pmax)] }))
-        .concat(mk.length > 1 ? [{ cells: ['합계', fI(g.kg), fI(g.bags), fI(g.p), fI(g.pmin) + '~' + fI(g.pmax)] }] : []));
+      table(det, ['위판장', '망', 'kg', '원/망', '최저~최고(원/망)'], mk.map(([m, a]) => ({ cells: [m, fI(a.kg / 120), fI(a.kg), fI(a.p), fI(a.pmin) + '~' + fI(a.pmax)] }))
+        .concat(mk.length > 1 ? [{ cells: ['합계', fI(g.kg / 120), fI(g.kg), fI(g.p), fI(g.pmin) + '~' + fI(g.pmax)] }] : []));
       it.append(btn, det); el.append(it);
     });
     if (groups.length > S.shown) {
@@ -270,7 +270,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
     const x = d3.scaleTime().domain([new Date(S.season - 1, 9, 1), new Date(S.season, 4, 31)]).range([m.l, W - m.r]);
     const all = dc.map((r) => r.p).concat(dp.map((r) => r.p)).filter((v) => v != null);
     const y = d3.scaleLinear().domain(d3.extent(all)).nice().range([H - m.b, m.t]);
-    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', selName() + ' 일별 kg단가 추이');
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', selName() + ' 일별 망당 단가 추이');
     svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(d3.timeMonth.every(1)).tickFormat(d3.timeFormat('%-m월')).tickSizeOuter(0));
     svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(fI)).call((s) => s.select('.domain').remove());
     const col = '#19e68c';
@@ -292,7 +292,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
         const [px] = d3.pointer(ev, svg.node()); const t = x.invert(px).getTime();
         const r = near(dc, t, 0), p = near(dp, t, 1);
         cross.attr('x1', px).attr('x2', px).style('stroke-opacity', 0.6);
-        tip.style('opacity', 1).text(`${r ? r.date + ' · ' + fI(r.p) + '원/kg · ' + fI(r.kg) + 'kg' : '이번 시즌 위판 없음'}${p ? ' │ 지난 시즌 ' + md(p.date) + ' ' + fI(p.p) : ''}`);
+        tip.style('opacity', 1).text(`${r ? r.date + ' · ' + fI(r.p) + '원/망 · ' + fI(r.kg / 120) + '망' : '이번 시즌 위판 없음'}${p ? ' │ 지난 시즌 ' + md(p.date) + ' ' + fI(p.p) : ''}`);
         const [ex, ey] = d3.pointer(ev, el); const w = tip.node().offsetWidth; let l = ex + 12; if (l + w > el.clientWidth) l = Math.max(0, ex - w - 12); tip.style('left', l + 'px').style('top', Math.max(0, ey - 30) + 'px');
       })
       .on('pointerleave', () => { cross.style('stroke-opacity', 0); tip.style('opacity', 0); })
@@ -304,9 +304,9 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
     if (!dc.length) { ['k-cum', 'k-cumyoy', 'k-amt', 'k-avg', 'k-last', 'k-days', 'k-asof'].forEach((id) => { $(id).textContent = '—'; }); return; }
     const last = dc[dc.length - 1], t = sum(cur), pk = d3.sum(prv.filter((r) => upTo(r, last.date)), (r) => r.kg);
     $('k-asof').textContent = last.date;
-    $('k-cum').textContent = fI(t.kg / 1000);
+    $('k-cum').textContent = fI(t.kg / 120);
     const cy = pk ? ((t.kg - pk) / pk) * 100 : null;
-    const el = $('k-cumyoy'); el.textContent = pk ? `${pct(cy)} (${fI(pk / 1000)}톤)` : '—'; el.className = cy > 0 ? 'up' : cy < 0 ? 'dn' : '';
+    const el = $('k-cumyoy'); el.textContent = pk ? `${pct(cy)} (${fI(pk / 120)}망)` : '—'; el.className = cy > 0 ? 'up' : cy < 0 ? 'dn' : '';
     $('k-amt').textContent = f1(t.amt / 1e8);
     $('k-avg').textContent = fI(t.p);
     $('k-last').textContent = `${fI(last.p)} (${md(last.date)})`;
@@ -345,12 +345,12 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
       b: d3.sum(g.filter((r) => r.tc === '810301'), (r) => r.kg), gk: d3.sum(g.filter((r) => r.tc === '810303'), (r) => r.kg), e: d3.sum(g.filter((r) => r.tc === '810300'), (r) => r.kg) }), (r) => r.coop)
       .sort((a, b) => b[1].kg - a[1].kg);
     const mx = d3.max(agg, (x) => x[1].kg) || 1, split = S.type === 'ALL';
-    const head = ['수협', '누계 톤'].concat(split ? ['방사무늬', '곱창돌김', '미분류'] : []).concat(['금액(억원)', '평균 원/kg', '위판일수', '최근 위판일', '전년 동기 톤', '증감']);
+    const head = ['수협', '누계 망'].concat(split ? ['방사무늬', '곱창돌김', '미분류'] : []).concat(['금액(억원)', '평균 원/망', '위판일수', '최근 위판일', '전년 동기 망', '증감']);
     const rows = agg.map(([coop, a]) => { const p = pmap.get(coop) || 0; return { on: coop === S.coop, onclick: () => { S.coop = coop === S.coop ? 'ALL' : coop; reset(); },
-      cells: [coop, { t: fI(a.kg / 1000), bar: a.kg / mx }].concat(split ? [fI(a.b / 1000), fI(a.gk / 1000), fI(a.e / 1000)] : []).concat([f1(a.amt / 1e8), fI(a.p), a.days, md(a.last), p ? fI(p / 1000) : '—', delta(p ? ((a.kg - p) / p) * 100 : null)]) }; });
+      cells: [coop, { t: fI(a.kg / 120), bar: a.kg / mx }].concat(split ? [fI(a.b / 120), fI(a.gk / 120), fI(a.e / 120)] : []).concat([f1(a.amt / 1e8), fI(a.p), a.days, md(a.last), p ? fI(p / 120) : '—', delta(p ? ((a.kg - p) / p) * 100 : null)]) }; });
     const t = sum(curR), tp = d3.sum(Array.from(pmap.values()));
-    const sb = (c) => fI(d3.sum(agg, (x) => x[1][c]) / 1000);
-    rows.push({ cells: ['합계', fI(t.kg / 1000)].concat(split ? [sb('b'), sb('gk'), sb('e')] : []).concat([f1(t.amt / 1e8), fI(t.p), '', md(asof), tp ? fI(tp / 1000) : '—', delta(tp ? ((t.kg - tp) / tp) * 100 : null)]) });
+    const sb = (c) => fI(d3.sum(agg, (x) => x[1][c]) / 120);
+    rows.push({ cells: ['합계', fI(t.kg / 120)].concat(split ? [sb('b'), sb('gk'), sb('e')] : []).concat([f1(t.amt / 1e8), fI(t.p), '', md(asof), tp ? fI(tp / 120) : '—', delta(tp ? ((t.kg - tp) / tp) * 100 : null)]) });
     table(el, head, rows);
   }
 
@@ -361,10 +361,10 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
     ['810301', '810303'].forEach((tc) => {
       const dd = daily(R.filter((r) => r.tc === tc && r.season === seasonOf(last)));
       const r = dd[dd.length - 1], p = dd[dd.length - 2];
-      if (r) items.push({ text: `${TNAME[tc]} 전국 ${fI(r.p)}원/kg`, ch: p && p.p ? ((r.p - p.p) / p.p) * 100 : null, tail: `${fI(r.kg)}kg [${md(r.date)}]` });
+      if (r) items.push({ text: `${TNAME[tc]} 전국 ${fI(r.p)}원/망`, ch: p && p.p ? ((r.p - p.p) / p.p) * 100 : null, tail: `${fI(r.kg / 120)}망 [${md(r.date)}]` });
     });
     d3.rollups(R.filter((r) => r.date === last), sum, (r) => r.coop).sort((a, b) => b[1].kg - a[1].kg).slice(0, 6)
-      .forEach(([c, a]) => items.push({ text: `${c} ${fI(a.p)}원/kg`, ch: null, tail: `${fI(a.kg)}kg` }));
+      .forEach(([c, a]) => items.push({ text: `${c} ${fI(a.p)}원/망`, ch: null, tail: `${fI(a.kg / 120)}망` }));
     for (let k = 0; k < 2; k++) items.forEach((it) => {
       const s = document.createElement('span');
       s.textContent = `${it.text} ${it.ch > 0 ? '▲' : it.ch < 0 ? '▼' : '■'}${it.ch == null ? '' : pct(it.ch)} · ${it.tail}`;
