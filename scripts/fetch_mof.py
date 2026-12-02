@@ -132,6 +132,7 @@ def _items(js):
 
 
 DEBUG_SHOWN = []
+STATES = {}
 
 
 MODE = {"filter": True}  # 품목코드로 걸러 조회가 안 되면 전체 조회 후 직접 거름
@@ -170,12 +171,15 @@ def fetch_day_mode(key, ymd, use_filter):
             items, total = _items(js)
             if not DEBUG_SHOWN:
                 DEBUG_SHOWN.append(1)
-                print(f"[점검] {ymd} {code or '전체'} 응답 header={head} totalCount={total} 첫 항목={json.dumps(items[0], ensure_ascii=False)[:400] if items else '없음'}")
+                print(f"[점검] {ymd} {code or '전체'} 응답 totalCount={total} 첫 항목={json.dumps(items[0], ensure_ascii=False)[:900] if items else '없음'}")
                 if not items:
                     print(f"[점검] 응답 원문 앞부분: {raw[:600]!r}")
             for r in items:
                 rc = str(r.get("mprcStdCode", "")).strip()
-                if rc not in TYPES or (code and rc != code) or not (str(r.get("kdfshSttusNm", "")).strip() == "활어" or str(r.get("kdfshSttusCode", "")).strip() == "10"):
+                st = (str(r.get("kdfshSttusCode", "")).strip(), str(r.get("kdfshSttusNm", "")).strip())
+                STATES[(rc,) + st] = STATES.get((rc,) + st, 0) + 1
+                # 마른김(건어 40)·냉동(30)·가공(50)·선어(20)는 물김이 아님. 활어(10)와 상태 미기재(99·빈칸)는 물김으로 봄
+                if rc not in TYPES or (code and rc != code) or st[0] in ("20", "30", "40", "50") or st[1] in ("선어", "냉동", "건어", "가공"):
                     continue
                 kg, amt = num(r.get("csmtWt")), num(r.get("csmtAmount"))
                 if kg <= 0 or amt <= 0:
@@ -289,6 +293,7 @@ def main():
                 rows.extend(list(csv.reader(f))[1:])
     monthly_last = max((r[0] for r in rows), default="")
     failed += ["실시간 " + x for x in update_recent(key, monthly_last)]
+    print("[점검] 실시간 품목·어종상태별 건수:", {"/".join(k): v for k, v in sorted(STATES.items())})
     if not any(f.endswith(".csv") and sum(1 for _ in open(os.path.join(RECENT_DIR, f), encoding="utf-8")) > 1 for f in os.listdir(RECENT_DIR)):
         probe(key)
     for fn in sorted(os.listdir(RECENT_DIR)):
