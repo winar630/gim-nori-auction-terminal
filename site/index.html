@@ -60,6 +60,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;back
 .tm-legend{display:flex;gap:14px;font-size:11px;color:var(--mu);margin-top:2px}
 .tm-legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
 .tm-scroll{max-height:340px;overflow:auto}
+@property --tmang{syntax:'<angle>';inherits:false;initial-value:0deg}
+.tm-glow{--kc:#19e68c;isolation:isolate}
+.tm-glow::before,.tm-glow::after{content:'';position:absolute;inset:-2px;border-radius:inherit;padding:2px;pointer-events:none;
+  background:conic-gradient(from var(--tmang),transparent 0deg,transparent 250deg,var(--kc) 320deg,#ffffff 340deg,var(--kc) 350deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:tmspin 8s linear infinite}
+.tm-glow::after{filter:blur(6px);opacity:.85;padding:3px}
+@keyframes tmspin{to{--tmang:360deg}}
+@media (prefers-reduced-motion:reduce){.tm-glow::before,.tm-glow::after{animation:none}}
 .tm-map{position:relative;min-height:420px}
 #list{max-height:640px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
 #list::-webkit-scrollbar{display:none}
@@ -151,7 +161,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
       <div class="tm-legend"><span><i style="border-color:#19e68c"></i><span id="lg-cur">이번 시즌</span></span><span><i style="border-color:#6b7a8d;border-top-style:dashed"></i><span id="lg-prev">지난 시즌(같은 날짜)</span></span></div>
     </section>
 
-    <section class="tm-p s4">
+    <section class="tm-p s4 tm-glow" id="season-summary">
       <p class="tm-h"><span>시즌 요약 · <b id="k-sel">—</b></span><span><span id="k-asof">—</span>까지</span></p>
       <div class="tm-stats">
         <div class="tm-stat"><i>누계 위판량 (망)</i><b id="k-cum">—</b></div>
