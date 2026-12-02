@@ -162,10 +162,17 @@ def fetch_day_mode(key, ymd, use_filter):
             if code:
                 params["mprcStdCode"] = code
             qs = urllib.parse.urlencode(params)
-            raw = get(f"{DAILY_API}?{qs}")
-            try:
-                js = json.loads(raw)
-            except ValueError:
+            js, raw = None, b""
+            for attempt in range(4):  # 일시적 오류·빈 응답은 잠시 쉬었다가 다시
+                time.sleep(0.3 + attempt * 4)
+                raw = get(f"{DAILY_API}?{qs}")
+                try:
+                    js = json.loads(raw)
+                except ValueError:
+                    js = None
+                if js or page == 1:
+                    break
+            if js is None:
                 raise RuntimeError(f"실시간 API 응답이 JSON이 아님: {raw[:200]!r}")
             if not js and page == 1 and PAGE["n"] > 50:
                 # 한 번에 너무 많이 요청하면 빈 응답({})이 옴 → 쪽당 건수를 줄여 다시
