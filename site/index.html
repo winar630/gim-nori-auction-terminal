@@ -33,6 +33,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;back
 .tm-lbl{color:var(--mu);font-size:10px;letter-spacing:.08em}
 .tm-chips{display:flex;gap:6px;flex-wrap:wrap}
 .tm-chip,.tm-btn,.tm-selbox{font:inherit;background:transparent;color:var(--mu);border:1px solid var(--ln);border-radius:4px;padding:4px 9px;cursor:pointer}
+.tm-prov{align-self:center;color:var(--mu);font-size:10px;letter-spacing:.08em;margin:0 2px 0 8px}
 .tm-chip.on{color:var(--bg);background:var(--cy);border-color:var(--cy);font-weight:700}
 .tm-btn{color:var(--gr);border-color:var(--gr)}
 .tm-btn:hover{background:#0f2a1e}
@@ -187,16 +188,25 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
   const sum = (g) => { const kg = d3.sum(g, (r) => r.kg), amt = d3.sum(g, (r) => r.amt); return { kg, amt, bags: d3.sum(g, (r) => r.bags), p: kg > 0 ? (amt / kg) * 120 : null, pmin: d3.min(g, (r) => r.pmin) * 120, pmax: d3.max(g, (r) => r.pmax) * 120 }; };
   function daily(rows) { return Array.from(d3.rollup(rows, sum, (r) => r.date), ([date, v]) => ({ date, ...v })).sort((a, b) => d3.ascending(a.date, b.date)); }
 
+  const PROV = { '강진군수협': '전남', '거문도수협': '전남', '고흥군수협': '전남', '나로도수협': '전남', '목포수협': '전남', '신안군수협': '전남', '여수수협': '전남', '완도금일수협': '전남', '완도소안수협': '전남', '장흥군수협': '전남', '진도군수협': '전남', '해남군수협': '전남', '서천군수협': '충남', '서천서부수협': '충남', '군산시수협': '전북', '경기수협': '경기', '경인서부수협': '인천', '영흥수협': '인천', '의창수협': '경남', '부산시수협': '부산' };
   function chip(label, on, fn, sub) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tm-chip' + (on ? ' on' : ''); b.textContent = label; if (sub) { const i = document.createElement('i'); i.textContent = sub; b.append(i); } b.setAttribute('aria-pressed', on); b.onclick = fn; return b; }
   function buildMenu() {
     const seasons = Array.from(new Set(R.map((r) => r.season))).sort((a, b) => b - a);
     if (S.season == null) S.season = seasons[0];
     $('c-type').replaceChildren(...TYPES.map(([c, n]) => chip(n, c === S.type, () => { S.type = c; reset(); })));
     const base = R.filter((r) => r.season === S.season && typeOk(r));
-    const coops = d3.rollups(base, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop).sort((a, b) => b[1] - a[1]);
-    if (S.coop !== 'ALL' && !coops.find((c) => c[0] === S.coop)) coops.push([S.coop, 0]);
-    $('c-coop').replaceChildren(chip('전체 수협', S.coop === 'ALL', () => { S.coop = 'ALL'; reset(); }),
-      ...coops.map(([c, kg]) => chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); }, kg ? fI(kg / 120) + '망' : '0망')));
+    // 도별로 묶어 생산량(이 시즌·종류의 위판량) 많은 도부터, 도 안에서는 가나다순
+    const kgByCoop = d3.rollup(base, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop);
+    if (S.coop !== 'ALL' && !kgByCoop.has(S.coop)) kgByCoop.set(S.coop, 0);
+    const groups = d3.groups(Array.from(kgByCoop.keys()), (c) => PROV[c] || '기타')
+      .map(([pv, cs]) => ({ pv, cs: cs.sort((a, b) => a.localeCompare(b, 'ko')), kg: d3.sum(cs, (c) => kgByCoop.get(c)) }))
+      .sort((a, b) => (a.pv === '기타') - (b.pv === '기타') || b.kg - a.kg);
+    const items = [chip('전체 수협', S.coop === 'ALL', () => { S.coop = 'ALL'; reset(); })];
+    groups.forEach((g) => {
+      const l = document.createElement('span'); l.className = 'tm-prov'; l.textContent = g.pv; items.push(l);
+      g.cs.forEach((c) => items.push(chip(c, c === S.coop, () => { S.coop = c === S.coop ? 'ALL' : c; reset(); })));
+    });
+    $('c-coop').replaceChildren(...items);
     $('c-season').replaceChildren(...seasons.map((s) => chip(s + '년산', s === S.season, () => { S.season = s; reset(); })));
   }
   const reset = () => { S.shown = PAGE; S.open.clear(); render(); };
