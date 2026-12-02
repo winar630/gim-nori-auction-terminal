@@ -127,13 +127,31 @@ def _items(js):
 DEBUG_SHOWN = []
 
 
+MODE = {"filter": True}  # 품목코드로 걸러 조회가 안 되면 전체 조회 후 직접 거름
+
+
 def fetch_day(key, ymd):
     """실시간 API로 하루치 물김(8103xx) 위판을 받아 집계합니다."""
+    agg = fetch_day_mode(key, ymd, MODE["filter"])
+    if not agg and MODE["filter"] and not MODE.get("checked"):
+        MODE["checked"] = True
+        alt = fetch_day_mode(key, ymd, False)
+        if alt:
+            print(f"[점검] 품목코드 조건으로는 0건, 전체 조회로는 {len(alt)}행 → 이후 전체 조회 방식 사용")
+            MODE["filter"] = False
+            return alt
+    return agg
+
+
+def fetch_day_mode(key, ymd, use_filter):
     agg = {}
-    for code in TYPES:
+    for code in (TYPES if use_filter else [None]):
         page = 1
         while True:
-            qs = urllib.parse.urlencode({"serviceKey": key, "numOfRows": 1000, "pageNo": page, "type": "json", "baseDt": ymd, "mprcStdCode": code})
+            params = {"serviceKey": key, "numOfRows": 1000, "pageNo": page, "type": "json", "baseDt": ymd}
+            if code:
+                params["mprcStdCode"] = code
+            qs = urllib.parse.urlencode(params)
             raw = get(f"{DAILY_API}?{qs}")
             try:
                 js = json.loads(raw)
@@ -145,11 +163,12 @@ def fetch_day(key, ymd):
             items, total = _items(js)
             if not DEBUG_SHOWN:
                 DEBUG_SHOWN.append(1)
-                print(f"[점검] {ymd} {code} 응답 header={head} totalCount={total} 첫 항목={json.dumps(items[0], ensure_ascii=False)[:400] if items else '없음'}")
+                print(f"[점검] {ymd} {code or '전체'} 응답 header={head} totalCount={total} 첫 항목={json.dumps(items[0], ensure_ascii=False)[:400] if items else '없음'}")
                 if not items:
                     print(f"[점검] 응답 원문 앞부분: {raw[:600]!r}")
             for r in items:
-                if str(r.get("mprcStdCode", "")).strip() != code or str(r.get("kdfshSttusNm", "")).strip() != "활어":
+                rc = str(r.get("mprcStdCode", "")).strip()
+                if rc not in TYPES or (code and rc != code) or str(r.get("kdfshSttusNm", "")).strip() != "활어":
                     continue
                 kg, amt = num(r.get("csmtWt")), num(r.get("csmtAmount"))
                 if kg <= 0 or amt <= 0:
@@ -157,7 +176,7 @@ def fetch_day(key, ymd):
                 d = str(r.get("csmtDe", ymd))
                 date = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
                 coop = str(r.get("mxtrNm", "")).replace("수산업협동조합", "수협").replace(" ", "")
-                k = (date, coop, str(r.get("csmtmktNm", "")).strip(), code)
+                k = (date, coop, str(r.get("csmtmktNm", "")).strip(), rc)
                 a = agg.setdefault(k, [0.0, 0.0, 0.0, 0, 1e12, 0.0])
                 p = amt / kg
                 a[0] += num(r.get("csmtQy")); a[1] += kg; a[2] += amt; a[3] += 1
