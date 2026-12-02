@@ -195,6 +195,31 @@ def write_rows(path, agg):
             w.writerow([date, coop, market, code, TYPES.get(code, code), int(round(a[0])), int(round(a[1])), int(round(a[2])), a[3], int(round(a[4])), int(round(a[5]))])
 
 
+def probe(key):
+    """실시간 API가 비어 있을 때 원인을 찾기 위한 시험 조회 (인증키는 출력하지 않음)."""
+    tests = [
+        ("이미 위판이 있던 날 20261030, json", {"baseDt": "20261030", "type": "json"}),
+        ("20261030, json, 곱창돌김 코드", {"baseDt": "20261030", "type": "json", "mprcStdCode": "810303"}),
+        ("20261030, xml", {"baseDt": "20261030"}),
+        ("20261030, _type=json", {"baseDt": "20261030", "_type": "json"}),
+        ("작년 20251201, json", {"baseDt": "20251201", "type": "json"}),
+        ("월 기준 202611, json", {"baseDt": "202611", "type": "json"}),
+        ("오늘 전날, json", {"baseDt": (datetime.now(KST) - timedelta(days=1)).strftime("%Y%m%d"), "type": "json"}),
+    ]
+    for label, extra in tests:
+        params = {"serviceKey": key, "numOfRows": 3, "pageNo": 1}
+        params.update(extra)
+        try:
+            req = urllib.request.Request(f"{DAILY_API}?{urllib.parse.urlencode(params)}", headers={"User-Agent": "gim-nori-terminal/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+                print(f"[시험] {label}: HTTP {r.status} {len(raw)}바이트 {raw[:500]!r}")
+        except urllib.error.HTTPError as e:
+            print(f"[시험] {label}: HTTP {e.code} {e.read()[:300]!r}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[시험] {label}: 오류 {e}")
+
+
 def update_recent(key, monthly_last):
     """월별 파일이 끝난 다음 날부터 오늘까지 실시간 API로 채웁니다."""
     os.makedirs(RECENT_DIR, exist_ok=True)
@@ -257,6 +282,8 @@ def main():
                 rows.extend(list(csv.reader(f))[1:])
     monthly_last = max((r[0] for r in rows), default="")
     failed += ["실시간 " + x for x in update_recent(key, monthly_last)]
+    if not any(f.endswith(".csv") and sum(1 for _ in open(os.path.join(RECENT_DIR, f), encoding="utf-8")) > 1 for f in os.listdir(RECENT_DIR)):
+        probe(key)
     for fn in sorted(os.listdir(RECENT_DIR)):
         if fn.endswith(".csv"):
             with open(os.path.join(RECENT_DIR, fn), encoding="utf-8") as f:
