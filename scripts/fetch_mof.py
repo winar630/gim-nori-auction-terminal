@@ -114,14 +114,21 @@ def write_month(ym, agg):
             w.writerow([date, coop, market, code, TYPES.get(code, code), int(round(a[0])), int(round(a[1])), int(round(a[2])), a[3], int(round(a[4])), int(round(a[5]))])
 
 
+def _root(js):
+    # 이 API는 {"responseJson": {"header": {...totalCount...}, "body": {"item": [...]}}} 형태로 답합니다.
+    return js.get("responseJson") or js.get("response") or js
+
+
 def _items(js):
-    body = js.get("response", {}).get("body", js.get("body", {}))
-    items = body.get("items") or {}
+    root = _root(js)
+    head, body = root.get("header", {}) or {}, root.get("body", {}) or {}
+    items = body.get("items", body.get("item", [])) or []
     if isinstance(items, dict):
-        items = items.get("item", [])
+        items = items.get("item", [items])
     if isinstance(items, dict):
         items = [items]
-    return items or [], int(body.get("totalCount") or 0)
+    total = head.get("totalCount", body.get("totalCount", 0)) or 0
+    return items, int(total)
 
 
 DEBUG_SHOWN = []
@@ -157,7 +164,7 @@ def fetch_day_mode(key, ymd, use_filter):
                 js = json.loads(raw)
             except ValueError:
                 raise RuntimeError(f"실시간 API 응답이 JSON이 아님: {raw[:200]!r}")
-            head = js.get("response", {}).get("header", {})
+            head = _root(js).get("header", {}) or {}
             if head and str(head.get("resultCode", "00")) not in ("00", "0"):
                 raise RuntimeError(f"실시간 API 오류 {head}")
             items, total = _items(js)
@@ -168,7 +175,7 @@ def fetch_day_mode(key, ymd, use_filter):
                     print(f"[점검] 응답 원문 앞부분: {raw[:600]!r}")
             for r in items:
                 rc = str(r.get("mprcStdCode", "")).strip()
-                if rc not in TYPES or (code and rc != code) or str(r.get("kdfshSttusNm", "")).strip() != "활어":
+                if rc not in TYPES or (code and rc != code) or not (str(r.get("kdfshSttusNm", "")).strip() == "활어" or str(r.get("kdfshSttusCode", "")).strip() == "10"):
                     continue
                 kg, amt = num(r.get("csmtWt")), num(r.get("csmtAmount"))
                 if kg <= 0 or amt <= 0:
