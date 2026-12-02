@@ -132,6 +132,7 @@ def _items(js):
 
 
 DEBUG_SHOWN = []
+PAGE = {"n": 1000}
 STATES = {}
 DROPPED = [0]
 
@@ -157,7 +158,7 @@ def fetch_day_mode(key, ymd, use_filter):
     for code in (TYPES if use_filter else [None]):
         page = 1
         while True:
-            params = {"serviceKey": key, "numOfRows": 1000, "pageNo": page, "type": "json", "baseDt": ymd}
+            params = {"serviceKey": key, "numOfRows": PAGE["n"], "pageNo": page, "type": "json", "baseDt": ymd}
             if code:
                 params["mprcStdCode"] = code
             qs = urllib.parse.urlencode(params)
@@ -166,6 +167,11 @@ def fetch_day_mode(key, ymd, use_filter):
                 js = json.loads(raw)
             except ValueError:
                 raise RuntimeError(f"실시간 API 응답이 JSON이 아님: {raw[:200]!r}")
+            if not js and page == 1 and PAGE["n"] > 50:
+                # 한 번에 너무 많이 요청하면 빈 응답({})이 옴 → 쪽당 건수를 줄여 다시
+                PAGE["n"] = {1000: 500, 500: 200, 200: 100, 100: 50}.get(PAGE["n"], 50)
+                print(f"[점검] 빈 응답 → 쪽당 {PAGE['n']}건으로 줄여 다시 조회")
+                continue
             head = _root(js).get("header", {}) or {}
             if head and str(head.get("resultCode", "00")) not in ("00", "0"):
                 raise RuntimeError(f"실시간 API 오류 {head}")
@@ -196,7 +202,7 @@ def fetch_day_mode(key, ymd, use_filter):
                 p = amt / kg
                 a[0] += num(r.get("csmtQy")); a[1] += kg; a[2] += amt; a[3] += 1
                 a[4] = min(a[4], p); a[5] = max(a[5], p)
-            if not items or page * 1000 >= total:
+            if not items or page * PAGE["n"] >= total:
                 break
             page += 1
     return agg
