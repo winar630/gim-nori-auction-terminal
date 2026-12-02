@@ -61,7 +61,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;back
 .tm-legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
 .tm-scroll{max-height:340px;overflow:auto}
 .tm-map{position:relative;min-height:360px}
-#list{max-height:560px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+#list{max-height:560px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+#list::-webkit-scrollbar{display:none}
 #list>*{flex-shrink:0}
 .tm-more{color:var(--mu);font-size:10px;text-align:center;padding:10px 0;margin:0}
 table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
