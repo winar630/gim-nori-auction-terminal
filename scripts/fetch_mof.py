@@ -7,6 +7,8 @@ GitHub Actions가 매일 실행합니다. 인증키는 저장소 Secrets의 MOF_
   마른김(건어)·냉동 등은 물김이 아니므로 뺍니다.
 - 일자·조합·위판장·품목별로 합쳐 site/data/laver_daily.csv 로 저장합니다.
 - 한 번 받은 달은 data/months/ 에 보관하고, 같은 달 파일이 새로 바뀐 경우에만 다시 받습니다.
+- 월별 파일이 끝난 다음 날부터 오늘까지는 「위판장별 위탁판매 현황」 실시간 API(15056856)로 날짜별로 받아
+  data/recent/ 에 둡니다. 최근 3일은 정정분 반영을 위해 매번 다시 받고, 월별 파일이 나오면 그 기간은 월별 파일로 바뀝니다.
 """
 import csv
 import json
@@ -32,6 +34,9 @@ MONTH_DIR = os.path.join(ROOT, "data", "months")
 INDEX_PATH = os.path.join(MONTH_DIR, "index.json")
 OUT_CSV = os.path.join(ROOT, "site", "data", "laver_daily.csv")
 STATUS_JSON = os.path.join(ROOT, "site", "data", "status.json")
+DAILY_API = "https://apis.data.go.kr/1192000/select0040List/getselect0040List"  # 위판장별 위탁판매 현황(실시간)
+RECENT_DIR = os.path.join(ROOT, "data", "recent")
+REFRESH_DAYS = 3  # 최근 며칠은 정정분 반영을 위해 매번 다시 받음
 HEADER = ["date", "coop", "market", "type_code", "type", "bags", "kg", "amount", "lots", "pmin", "pmax"]
 KST = timezone(timedelta(hours=9))
 
@@ -109,6 +114,86 @@ def write_month(ym, agg):
             w.writerow([date, coop, market, code, TYPES.get(code, code), int(round(a[0])), int(round(a[1])), int(round(a[2])), a[3], int(round(a[4])), int(round(a[5]))])
 
 
+def _items(js):
+    body = js.get("response", {}).get("body", js.get("body", {}))
+    items = body.get("items") or {}
+    if isinstance(items, dict):
+        items = items.get("item", [])
+    if isinstance(items, dict):
+        items = [items]
+    return items or [], int(body.get("totalCount") or 0)
+
+
+def fetch_day(key, ymd):
+    """실시간 API로 하루치 물김(8103xx) 위판을 받아 집계합니다."""
+    agg = {}
+    for code in TYPES:
+        page = 1
+        while True:
+            qs = urllib.parse.urlencode({"serviceKey": key, "numOfRows": 1000, "pageNo": page, "type": "json", "baseDt": ymd, "mprcStdCode": code})
+            raw = get(f"{DAILY_API}?{qs}")
+            try:
+                js = json.loads(raw)
+            except ValueError:
+                raise RuntimeError(f"실시간 API 응답이 JSON이 아님: {raw[:200]!r}")
+            head = js.get("response", {}).get("header", {})
+            if head and str(head.get("resultCode", "00")) not in ("00", "0"):
+                raise RuntimeError(f"실시간 API 오류 {head}")
+            items, total = _items(js)
+            for r in items:
+                if str(r.get("mprcStdCode", "")).strip() != code or str(r.get("kdfshSttusNm", "")).strip() != "활어":
+                    continue
+                kg, amt = num(r.get("csmtWt")), num(r.get("csmtAmount"))
+                if kg <= 0 or amt <= 0:
+                    continue
+                d = str(r.get("csmtDe", ymd))
+                date = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+                coop = str(r.get("mxtrNm", "")).replace("수산업협동조합", "수협").replace(" ", "")
+                k = (date, coop, str(r.get("csmtmktNm", "")).strip(), code)
+                a = agg.setdefault(k, [0.0, 0.0, 0.0, 0, 1e12, 0.0])
+                p = amt / kg
+                a[0] += num(r.get("csmtQy")); a[1] += kg; a[2] += amt; a[3] += 1
+                a[4] = min(a[4], p); a[5] = max(a[5], p)
+            if not items or page * 1000 >= total:
+                break
+            page += 1
+    return agg
+
+
+def write_rows(path, agg):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER)
+        for (date, coop, market, code), a in sorted(agg.items()):
+            w.writerow([date, coop, market, code, TYPES.get(code, code), int(round(a[0])), int(round(a[1])), int(round(a[2])), a[3], int(round(a[4])), int(round(a[5]))])
+
+
+def update_recent(key, monthly_last):
+    """월별 파일이 끝난 다음 날부터 오늘까지 실시간 API로 채웁니다."""
+    os.makedirs(RECENT_DIR, exist_ok=True)
+    today = datetime.now(KST).date()
+    start = (datetime.strptime(monthly_last, "%Y-%m-%d").date() + timedelta(days=1)) if monthly_last else today - timedelta(days=30)
+    failed = []
+    d = start
+    while d <= today:
+        ymd = d.strftime("%Y%m%d")
+        path = os.path.join(RECENT_DIR, f"{ymd}.csv")
+        if not os.path.exists(path) or (today - d).days < REFRESH_DAYS:
+            try:
+                agg = fetch_day(key, ymd)
+                write_rows(path, agg)
+                print(f"실시간 {ymd}: 물김 {len(agg)}행")
+            except Exception as e:  # noqa: BLE001
+                failed.append(ymd)
+                print(f"실시간 {ymd}: 실패 - {e}", file=sys.stderr)
+        d += timedelta(days=1)
+    # 월별 파일로 덮인 날짜는 지움
+    for fn in os.listdir(RECENT_DIR):
+        if fn.endswith(".csv") and monthly_last and f"{fn[:4]}-{fn[4:6]}-{fn[6:8]}" <= monthly_last:
+            os.remove(os.path.join(RECENT_DIR, fn))
+    return failed
+
+
 def main():
     key = os.environ.get("MOF_SERVICE_KEY", "").strip()
     if not key:
@@ -142,6 +227,12 @@ def main():
         if ym >= START_MONTH and os.path.exists(p):
             with open(p, encoding="utf-8") as f:
                 rows.extend(list(csv.reader(f))[1:])
+    monthly_last = max((r[0] for r in rows), default="")
+    failed += ["실시간 " + x for x in update_recent(key, monthly_last)]
+    for fn in sorted(os.listdir(RECENT_DIR)):
+        if fn.endswith(".csv"):
+            with open(os.path.join(RECENT_DIR, fn), encoding="utf-8") as f:
+                rows.extend(r for r in list(csv.reader(f))[1:] if r and r[0] > monthly_last)
     rows.sort()
     with open(OUT_CSV, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -152,6 +243,7 @@ def main():
         "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
         "latest_date": latest,
         "latest_file_month": max(index) if index else "",
+        "monthly_last_date": monthly_last,
         "months": sorted(m for m in index if m >= START_MONTH),
         "rows": len(rows),
         "failed": failed,
