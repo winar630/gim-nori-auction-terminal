@@ -6,7 +6,7 @@
 - `site/data/laver_daily.csv` — 일자·수협·위판장·종류별 집계 (대시보드가 읽는 자료)
 - `data/months/` — 월별 집계 보관분 (같은 달을 다시 받지 않도록)
 - `scripts/fetch_mof.py` — 공공데이터포털 API 수집 스크립트
-- `.github/workflows/update-data.yml` — 매일 07:00·19:00(KST) 위판자료 확인 → 사이트 갱신
+- `.github/workflows/update-data.yml` — 매일 06:43·18:43(KST) 위판자료 확인 → 사이트 갱신
 - `.github/workflows/deploy-on-push.yml` — `site/` 파일을 고치면 사이트 다시 올리기
 
 ## 처음 설정 (한 번만)
