@@ -2,8 +2,8 @@ name: 물김 위판자료 매일 갱신
 
 on:
   schedule:
-    - cron: "17 22 * * *"   # 매일 07:17 KST
-    - cron: "47 10 * * *"   # 매일 19:47 KST (당일 위판 반영)
+    - cron: "0 22 * * *"    # 매일 07:00 KST
+    - cron: "0 10 * * *"    # 매일 19:00 KST
   workflow_dispatch: {}
 
 permissions:
