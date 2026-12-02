@@ -251,12 +251,6 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
         gs.forEach((g) => el.append(row(g, prevBy.get(g.key))));
       });
       shownDays = Math.min(dates.length, shownDays + n);
-      const old = el.querySelector('.tm-more'); if (old) old.remove();
-      if (shownDays < dates.length) {
-        const more = document.createElement('p'); more.className = 'tm-more';
-        more.textContent = `아래로 스크롤하면 이전 위판일이 이어집니다 (남은 위판일 ${dates.length - shownDays}일)`;
-        el.append(more);
-      }
     };
     addDays(Math.max(DAYS, S.needDays || 0)); S.needDays = 0;
     const atEnd = () => el.scrollTop + el.clientHeight > el.scrollHeight - 80;
