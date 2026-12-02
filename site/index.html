@@ -245,10 +245,6 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     const addDays = (n) => {
       dates.slice(shownDays, shownDays + n).forEach((d) => {
         const gs = byDate.get(d);
-        const dayTot = sum(gs.flatMap((x) => x.rows));
-        const h = document.createElement('div'); h.className = 'tm-dayhead';
-        h.textContent = S.coop === 'ALL' ? `${d} · 합계 ${fI(dayTot.kg / 120)}망 · ${fI(dayTot.p)}원/망` : d;
-        el.append(h);
         gs.forEach((g) => el.append(row(g, prevBy.get(g.key))));
       });
       shownDays = Math.min(dates.length, shownDays + n);
