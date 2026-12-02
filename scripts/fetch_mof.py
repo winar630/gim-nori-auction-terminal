@@ -36,7 +36,7 @@ OUT_CSV = os.path.join(ROOT, "site", "data", "laver_daily.csv")
 STATUS_JSON = os.path.join(ROOT, "site", "data", "status.json")
 DAILY_API = "https://apis.data.go.kr/1192000/select0040List/getselect0040List"  # 위판장별 위탁판매 현황(실시간)
 RECENT_DIR = os.path.join(ROOT, "data", "recent")
-REFRESH_DAYS = 3  # 최근 며칠은 정정분 반영을 위해 매번 다시 받음
+REFRESH_DAYS = 7  # 최근 1주일은 늦게 등록·정정되는 분을 반영하려고 매번 다시 받음
 HEADER = ["date", "coop", "market", "type_code", "type", "bags", "kg", "amount", "lots", "pmin", "pmax"]
 KST = timezone(timedelta(hours=9))
 
