@@ -180,7 +180,10 @@ def fetch_day_mode(key, ymd, use_filter):
                 print(f"[점검] 빈 응답 → 쪽당 {PAGE['n']}건으로 줄여 다시 조회")
                 continue
             head = _root(js).get("header", {}) or {}
-            if head and str(head.get("resultCode", "00")) not in ("00", "0"):
+            rcode = str(head.get("resultCode", "00")) if head else "00"
+            if rcode == "03":  # NODATA: 그날 그 품목 위판 없음
+                break
+            if rcode not in ("00", "0"):
                 raise RuntimeError(f"실시간 API 오류 {head}")
             items, total = _items(js)
             if not DEBUG_SHOWN:
