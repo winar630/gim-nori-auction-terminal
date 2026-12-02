@@ -133,6 +133,7 @@ def _items(js):
 
 DEBUG_SHOWN = []
 STATES = {}
+DROPPED = [0]
 
 
 MODE = {"filter": True}  # 품목코드로 걸러 조회가 안 되면 전체 조회 후 직접 거름
@@ -181,8 +182,11 @@ def fetch_day_mode(key, ymd, use_filter):
                 # 마른김(건어 40)·냉동(30)·가공(50)·선어(20)는 물김이 아님. 활어(10)와 상태 미기재(99·빈칸)는 물김으로 봄
                 if rc not in TYPES or (code and rc != code) or st[0] in ("20", "30", "40", "50") or st[1] in ("선어", "냉동", "건어", "가공"):
                     continue
-                kg, amt = num(r.get("csmtWt")), num(r.get("csmtAmount"))
+                kg, qty, untpc = num(r.get("csmtWt")), num(r.get("csmtQy")), num(r.get("csmtUntpc"))
+                # 실시간 API의 위판금액 칸은 비거나 단위가 다른 경우가 있어, 월별 자료와 같은 기준(수량 × 단가)으로 계산
+                amt = qty * untpc if qty > 0 and untpc > 0 else num(r.get("csmtAmount"))
                 if kg <= 0 or amt <= 0:
+                    DROPPED[0] += 1
                     continue
                 d = str(r.get("csmtDe", ymd))
                 date = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
@@ -293,7 +297,7 @@ def main():
                 rows.extend(list(csv.reader(f))[1:])
     monthly_last = max((r[0] for r in rows), default="")
     failed += ["실시간 " + x for x in update_recent(key, monthly_last)]
-    print("[점검] 실시간 품목·어종상태별 건수:", {"/".join(k): v for k, v in sorted(STATES.items())})
+    print("[점검] 실시간 품목·어종상태별 건수:", {"/".join(k): v for k, v in sorted(STATES.items())}, "· 중량/금액 없어 뺀 건수:", DROPPED[0])
     if not any(f.endswith(".csv") and sum(1 for _ in open(os.path.join(RECENT_DIR, f), encoding="utf-8")) > 1 for f in os.listdir(RECENT_DIR)):
         probe(key)
     for fn in sorted(os.listdir(RECENT_DIR)):
