@@ -124,6 +124,9 @@ def _items(js):
     return items or [], int(body.get("totalCount") or 0)
 
 
+DEBUG_SHOWN = []
+
+
 def fetch_day(key, ymd):
     """실시간 API로 하루치 물김(8103xx) 위판을 받아 집계합니다."""
     agg = {}
@@ -140,6 +143,11 @@ def fetch_day(key, ymd):
             if head and str(head.get("resultCode", "00")) not in ("00", "0"):
                 raise RuntimeError(f"실시간 API 오류 {head}")
             items, total = _items(js)
+            if not DEBUG_SHOWN:
+                DEBUG_SHOWN.append(1)
+                print(f"[점검] {ymd} {code} 응답 header={head} totalCount={total} 첫 항목={json.dumps(items[0], ensure_ascii=False)[:400] if items else '없음'}")
+                if not items:
+                    print(f"[점검] 응답 원문 앞부분: {raw[:600]!r}")
             for r in items:
                 if str(r.get("mprcStdCode", "")).strip() != code or str(r.get("kdfshSttusNm", "")).strip() != "활어":
                     continue
@@ -178,7 +186,8 @@ def update_recent(key, monthly_last):
     while d <= today:
         ymd = d.strftime("%Y%m%d")
         path = os.path.join(RECENT_DIR, f"{ymd}.csv")
-        if not os.path.exists(path) or (today - d).days < REFRESH_DAYS:
+        empty = os.path.exists(path) and sum(1 for _ in open(path, encoding="utf-8")) <= 1
+        if not os.path.exists(path) or empty or (today - d).days < REFRESH_DAYS:
             try:
                 agg = fetch_day(key, ymd)
                 write_rows(path, agg)
