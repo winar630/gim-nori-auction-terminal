@@ -60,6 +60,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;back
 .tm-legend{display:flex;gap:14px;font-size:10px;color:var(--mu);margin-top:2px}
 .tm-legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
 .tm-scroll{max-height:340px;overflow:auto}
+.tm-map{position:relative;min-height:360px}
+#list{max-height:560px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+#list>*{flex-shrink:0}
+.tm-more{color:var(--mu);font-size:10px;text-align:center;padding:10px 0;margin:0}
 table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
 .tm-t th{position:sticky;top:0;background:var(--pn);color:var(--mu);font-weight:400;text-align:right;padding:4px 6px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:10px}
 .tm-t th:first-child,.tm-t td:first-child{text-align:left}
@@ -104,7 +108,6 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
 .tm-det{display:none;border-top:1px solid var(--ln);padding:4px 10px 8px;background:#070c13}
 .tm-item.open .tm-det{display:block}
 .tm-dayhead{color:var(--mu);font-size:10px;letter-spacing:.1em;margin:8px 2px 2px}
-.tm-more{font:inherit;width:100%;margin-top:6px;background:transparent;color:var(--cy);border:1px dashed var(--ln);border-radius:6px;padding:8px;cursor:pointer}
 @container (max-width:640px){
   .tm-rowbtn{grid-template-columns:1fr auto 14px;grid-template-areas:"b d a" "c c a" "k p a";row-gap:3px;font-size:13px}
   .tm-rowbtn .tm-badge{grid-area:b;justify-self:start}.tm-rowbtn .tm-d{grid-area:d}.tm-rowbtn .tm-c{grid-area:c}
@@ -131,7 +134,12 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
   </nav>
 
   <div class="tm-grid">
-    <section class="tm-p s12">
+    <section class="tm-p s5">
+      <p class="tm-h"><span>MAP · 물김 위판 수협</span><span>점을 누르면 오른쪽에 그 수협</span></p>
+      <div class="tm-map" id="map"></div>
+    </section>
+
+    <section class="tm-p s7">
       <p class="tm-h"><span>일자별 위판 · <b id="ls-sel">—</b></span><span>종류 · 일자 · 수협 · 위판량(망) · 단가(원/망) │ 줄을 누르면 위판장별 내역</span></p>
       <div class="tm-list" id="list"></div>
     </section>
@@ -163,7 +171,7 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
   <p class="tm-foot">물김 = 해양수산부 「일자별 위탁판매현황」의 수산물표준코드 8103xx 중 어종상태 '활어' 거래입니다(마른김·냉동 제외).
     품목명은 수협 앱 표기로 바꿔 보여 줍니다: 김(810301) → 방사무늬김(참·슈퍼물김), 돌김(810303) → 잇바디돌김(곱창물김), 김류(810300) → 김류(미분류, 조합이 세부 품종을 적지 않은 거래).
     위판량·금액은 같은 날 같은 수협의 여러 위판장을 합한 값이고, 1망은 120kg이고, 물량은 위판중량 ÷ 120, 단가는 위판금액 ÷ 위판중량 × 120(망당 원, 물량 가중 평균)입니다. 원자료의 '위판단가(1kg)' 칸은 포대 단가를 총중량으로 나눈 값이라 쓰지 않습니다.
-    시즌은 10월~이듬해 5월이며, 해가 바뀌는 해 기준으로 '2026년산'처럼 부릅니다. 출처: 공공데이터포털 해양수산부_일자별위탁판매현황(GitHub Actions가 매일 자동 확인).</p>
+    시즌은 10월~이듬해 5월이며, 해가 바뀌는 해 기준으로 '2026년산'처럼 부릅니다. 지도: 통계청(KOSTAT) 2013 시도 경계(southkorea-maps). 출처: 공공데이터포털 해양수산부_일자별위탁판매현황(GitHub Actions가 매일 자동 확인).</p>
 </div>
 
 <script>
@@ -217,59 +225,118 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:11px}
     $('lg-cur').textContent = S.season + '년산'; $('lg-prev').textContent = (S.season - 1) + '년산 (같은 날짜)';
     const cur = R.filter((r) => r.season === S.season && typeOk(r) && coopOk(r));
     const prv = R.filter((r) => r.season === S.season - 1 && typeOk(r) && coopOk(r));
-    list(cur); priceChart(daily(cur), daily(prv)); summary(cur, prv); seasonTable(); ticker();
+    list(cur); mapChart(); priceChart(daily(cur), daily(prv)); summary(cur, prv); seasonTable(); ticker();
   }
 
-  // ---------- 일자별 목록 (같은 날·같은 수협·같은 종류를 합한 한 줄, 누르면 위판장별) ----------
+  // ---------- 일자별 목록: 최근 7일만 먼저, 아래로 스크롤하면 7일씩 더 ----------
+  const DAYS = 7;
   function list(cur) {
-    const el = $('list'); el.replaceChildren();
+    const el = $('list'); el.replaceChildren(); el.scrollTop = 0;
     const groups = d3.rollups(cur, (g) => ({ ...sum(g), rows: g }), (r) => r.date + '|' + r.coop + '|' + r.tc)
       .map(([k, v]) => { const [date, coop, tc] = k.split('|'); return { key: k, date, coop, tc, ...v }; })
       .sort((a, b) => d3.descending(a.date, b.date) || d3.descending(a.kg, b.kg));
-    // 직전 위판일 대비(같은 수협·같은 종류)
     const prevBy = new Map();
     d3.groups(groups, (g) => g.coop + '|' + g.tc).forEach(([, arr]) => { arr.sort((a, b) => d3.ascending(a.date, b.date)).forEach((g, i) => { prevBy.set(g.key, i > 0 ? arr[i - 1] : null); }); });
     if (!groups.length) { empty(el, '선택한 조건의 위판 기록이 없습니다'); return; }
-    let lastDate = null;
-    groups.slice(0, S.shown).forEach((g) => {
-      if (S.coop === 'ALL' && g.date !== lastDate) {
-        const dayTot = sum(groups.filter((x) => x.date === g.date).flatMap((x) => x.rows));
+    const dates = Array.from(new Set(groups.map((g) => g.date)));
+    const byDate = d3.group(groups, (g) => g.date);
+    let shownDays = 0;
+    const addDays = (n) => {
+      dates.slice(shownDays, shownDays + n).forEach((d) => {
+        const gs = byDate.get(d);
+        const dayTot = sum(gs.flatMap((x) => x.rows));
         const h = document.createElement('div'); h.className = 'tm-dayhead';
-        h.textContent = `${g.date} · 합계 ${fI(dayTot.kg / 120)}망 · ${fI(dayTot.p)}원/망`;
-        el.append(h); lastDate = g.date;
+        h.textContent = S.coop === 'ALL' ? `${d} · 합계 ${fI(dayTot.kg / 120)}망 · ${fI(dayTot.p)}원/망` : d;
+        el.append(h);
+        gs.forEach((g) => el.append(row(g, prevBy.get(g.key))));
+      });
+      shownDays = Math.min(dates.length, shownDays + n);
+      const old = el.querySelector('.tm-more'); if (old) old.remove();
+      if (shownDays < dates.length) {
+        const more = document.createElement('p'); more.className = 'tm-more';
+        more.textContent = `아래로 스크롤하면 이전 위판일이 이어집니다 (남은 위판일 ${dates.length - shownDays}일)`;
+        el.append(more);
       }
-      const it = document.createElement('div'); it.className = 'tm-item' + (S.open.has(g.key) ? ' open' : ''); it.id = 'it-' + g.key;
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-rowbtn'; btn.setAttribute('aria-expanded', S.open.has(g.key));
-      const pv = prevBy.get(g.key), ch = pv && pv.p ? ((g.p - pv.p) / pv.p) * 100 : null;
-      btn.innerHTML = `<span class="tm-badge t${g.tc}"></span><span class="tm-d"></span><span class="tm-c"></span><span class="tm-kg"></span><span class="tm-pr"></span><span class="tm-arr">›</span>`;
-      btn.children[0].textContent = TNAME[g.tc];
-      btn.children[1].textContent = md(g.date);
-      btn.children[2].textContent = g.coop;
-      btn.children[3].innerHTML = `${fI(g.kg / 120)}<small>망</small>`;
-      btn.children[4].innerHTML = `<b>${fI(g.p)}</b><small>원/망</small>`;
-      if (ch != null) { const c = document.createElement('span'); c.className = 'tm-ch ' + (ch > 0 ? 'up' : ch < 0 ? 'dn' : ''); c.textContent = (ch > 0 ? '▲' : ch < 0 ? '▼' : '■') + pct(ch); btn.children[4].append(c); }
-      btn.onclick = () => { if (S.open.has(g.key)) S.open.delete(g.key); else S.open.add(g.key); it.classList.toggle('open'); btn.setAttribute('aria-expanded', S.open.has(g.key)); };
-      const det = document.createElement('div'); det.className = 'tm-det';
-      const mk = d3.rollups(g.rows, sum, (r) => r.market).sort((a, b) => b[1].kg - a[1].kg);
-      table(det, ['위판장', '망', 'kg', '원/망', '최저~최고(원/망)'], mk.map(([m, a]) => ({ cells: [m, fI(a.kg / 120), fI(a.kg), fI(a.p), fI(a.pmin) + '~' + fI(a.pmax)] }))
-        .concat(mk.length > 1 ? [{ cells: ['합계', fI(g.kg / 120), fI(g.kg), fI(g.p), fI(g.pmin) + '~' + fI(g.pmax)] }] : []));
-      it.append(btn, det); el.append(it);
-    });
-    if (groups.length > S.shown) {
-      const more = document.createElement('button'); more.type = 'button'; more.className = 'tm-more';
-      more.textContent = `더 보기 (${fI(groups.length - S.shown)}줄 남음)`;
-      more.onclick = () => { S.shown += PAGE * 2; render(); };
-      el.append(more);
-    }
+    };
+    addDays(Math.max(DAYS, S.needDays || 0)); S.needDays = 0;
+    const atEnd = () => el.scrollTop + el.clientHeight > el.scrollHeight - 80;
+    el.onscroll = () => { if (shownDays < dates.length && atEnd()) addDays(DAYS); };
+    // 목록이 짧아 스크롤할 곳이 없을 때도 휠·손가락으로 아래로 밀면 이어서 보여 줌
+    el.onwheel = (ev) => { if (ev.deltaY > 0 && shownDays < dates.length && atEnd()) addDays(DAYS); };
+    let ty = null;
+    el.ontouchstart = (ev) => { ty = ev.touches[0].clientY; };
+    el.ontouchmove = (ev) => { if (ty != null && ty - ev.touches[0].clientY > 30 && shownDays < dates.length && atEnd()) { ty = null; addDays(DAYS); } };
+    S.listDates = dates; S.addDays = addDays; S.shownDays = () => shownDays;
+  }
+  function row(g, pv) {
+    const it = document.createElement('div'); it.className = 'tm-item' + (S.open.has(g.key) ? ' open' : ''); it.id = 'it-' + g.key;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-rowbtn'; btn.setAttribute('aria-expanded', S.open.has(g.key));
+    const ch = pv && pv.p ? ((g.p - pv.p) / pv.p) * 100 : null;
+    btn.innerHTML = `<span class="tm-badge t${g.tc}"></span><span class="tm-d"></span><span class="tm-c"></span><span class="tm-kg"></span><span class="tm-pr"></span><span class="tm-arr">›</span>`;
+    btn.children[0].textContent = TNAME[g.tc];
+    btn.children[1].textContent = md(g.date);
+    btn.children[2].textContent = g.coop;
+    btn.children[3].innerHTML = `${fI(g.kg / 120)}<small>망</small>`;
+    btn.children[4].innerHTML = `<b>${fI(g.p)}</b><small>원/망</small>`;
+    if (ch != null) { const c = document.createElement('span'); c.className = 'tm-ch ' + (ch > 0 ? 'up' : ch < 0 ? 'dn' : ''); c.textContent = (ch > 0 ? '▲' : ch < 0 ? '▼' : '■') + pct(ch); btn.children[4].append(c); }
+    btn.onclick = () => { if (S.open.has(g.key)) S.open.delete(g.key); else S.open.add(g.key); it.classList.toggle('open'); btn.setAttribute('aria-expanded', S.open.has(g.key)); };
+    const det = document.createElement('div'); det.className = 'tm-det';
+    const mk = d3.rollups(g.rows, sum, (r) => r.market).sort((a, b) => b[1].kg - a[1].kg);
+    table(det, ['위판장', '망', 'kg', '원/망', '최저~최고(원/망)'], mk.map(([m, a]) => ({ cells: [m, fI(a.kg / 120), fI(a.kg), fI(a.p), fI(a.pmin) + '~' + fI(a.pmax)] }))
+      .concat(mk.length > 1 ? [{ cells: ['합계', fI(g.kg / 120), fI(g.kg), fI(g.p), fI(g.pmin) + '~' + fI(g.pmax)] }] : []));
+    it.append(btn, det);
+    return it;
   }
   function jumpTo(date) {
-    const cur = R.filter((r) => r.season === S.season && typeOk(r) && coopOk(r));
-    const keys = Array.from(new Set(cur.map((r) => r.date))).sort().reverse();
-    const idx = d3.rollups(cur, () => 1, (r) => r.date + '|' + r.coop + '|' + r.tc).filter(([k]) => k.split('|')[0] >= date).length;
-    if (idx + 5 > S.shown) { S.shown = idx + 10; render(); }
+    const ds = S.listDates || []; const i = ds.indexOf(date);
+    if (i < 0) return;
+    if (i >= S.shownDays()) S.addDays(i - S.shownDays() + 3);
     const hit = document.querySelector(`[id^="it-${date}|"]`);
-    if (hit) { hit.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); hit.querySelector('button').focus({ preventScroll: true }); }
-    return keys;
+    if (hit) { const box = $('list'); box.scrollTo({ top: hit.offsetTop - box.offsetTop - 40, behavior: reduce ? 'auto' : 'smooth' }); hit.querySelector('button').focus({ preventScroll: true }); }
+  }
+
+  // ---------- 지도: 수협 위치(대략) · 점 크기 = 이 시즌·종류 위판량 · 누르면 그 수협 선택 ----------
+  const LOC = { '고흥군수협': [127.33, 34.52], '나로도수협': [127.47, 34.46], '해남군수협': [126.55, 34.40], '진도군수협': [126.27, 34.47], '완도금일수협': [127.03, 34.34], '완도소안수협': [126.64, 34.16],
+    '신안군수협': [126.25, 34.86], '목포수협': [126.40, 34.80], '장흥군수협': [126.93, 34.52], '강진군수협': [126.77, 34.56], '여수수협': [127.70, 34.74], '거문도수협': [127.31, 34.03],
+    '군산시수협': [126.62, 35.98], '서천군수협': [126.70, 36.06], '서천서부수협': [126.55, 36.13], '경기수협': [126.68, 37.13], '경인서부수협': [126.58, 37.25], '영흥수협': [126.46, 37.26],
+    '의창수협': [128.68, 35.10], '부산시수협': [128.97, 35.05] };
+  let KOREA = null;
+  fetch('data/korea_provinces.json').then((r) => (r.ok ? r.json() : null)).then((g) => { KOREA = g; if (R.length) mapChart(); }).catch(() => {});
+  function mapChart() {
+    const el = $('map'); if (!el) return; el.replaceChildren();
+    if (!KOREA) { empty(el, '지도를 불러오는 중'); return; }
+    const W = el.clientWidth || 420, H = Math.max(360, Math.min(560, W * 1.25));
+    const proj = d3.geoMercator().fitExtent([[8, 8], [W - 8, H - 8]], KOREA);
+    const path = d3.geoPath(proj);
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', '대한민국 지도 위 물김 위판 수협 위치와 이번 시즌 위판량');
+    svg.append('g').selectAll('path').data(KOREA.features).join('path').attr('d', path)
+      .style('fill', '#0f1a26').style('stroke', '#2a3a4d').style('stroke-width', 0.7);
+    const base = R.filter((r) => r.season === S.season && typeOk(r));
+    const kg = d3.rollup(base, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop);
+    const last = d3.rollup(base, (g) => { const d = d3.max(g, (r) => r.date); return { d, ...sum(g.filter((r) => r.date === d)) }; }, (r) => r.coop);
+    const coops = Object.keys(LOC).filter((c) => kg.has(c) || c === S.coop);
+    const rad = d3.scaleSqrt().domain([0, d3.max(coops, (c) => kg.get(c) || 0) || 1]).range([3, 20]);
+    const tip = d3.select(el).append('div').attr('class', 'tm-tip').style('opacity', 0);
+    const g = svg.append('g');
+    const pts = coops.map((c) => ({ c, x: proj(LOC[c])[0], y: proj(LOC[c])[1], kg: kg.get(c) || 0, last: last.get(c) })).sort((a, b) => b.kg - a.kg);
+    g.selectAll('circle').data(pts).join('circle')
+      .attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('r', (d) => rad(d.kg))
+      .style('fill', (d) => (d.c === S.coop ? '#35d0ff' : '#19e68c')).style('fill-opacity', (d) => (S.coop === 'ALL' || d.c === S.coop ? 0.55 : 0.2))
+      .style('stroke', (d) => (d.c === S.coop ? '#fff' : '#19e68c')).style('stroke-width', (d) => (d.c === S.coop ? 2 : 1)).style('cursor', 'pointer')
+      .attr('tabindex', 0).attr('role', 'button').attr('aria-label', (d) => d.c + ' 선택')
+      .on('pointerenter pointermove', (ev, d) => {
+        tip.style('opacity', 1).text(`${d.c} · 시즌 ${fI(d.kg / 120)}망${d.last ? ` · 최근 ${md(d.last.d)} ${fI(d.last.p)}원/망` : ''}`);
+        const [ex, ey] = d3.pointer(ev, el); const w = tip.node().offsetWidth; let l = ex + 12; if (l + w > el.clientWidth) l = Math.max(0, ex - w - 12); tip.style('left', l + 'px').style('top', Math.max(0, ey - 30) + 'px');
+      })
+      .on('pointerleave', () => tip.style('opacity', 0))
+      .on('click keydown', (ev, d) => { if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return; ev.preventDefault(); S.coop = d.c === S.coop ? 'ALL' : d.c; reset(); });
+    // 이름표: 선택한 수협과 위판량 상위 6곳
+    const lab = pts.filter((d, i) => d.c === S.coop || i < 6);
+    g.selectAll('text').data(lab).join('text').attr('x', (d) => d.x + rad(d.kg) + 3).attr('y', (d) => d.y + 3)
+      .text((d) => d.c.replace('수협', '')).style('fill', (d) => (d.c === S.coop ? '#fff' : '#c9d4e1')).style('font-size', '10px').style('pointer-events', 'none')
+      .style('paint-order', 'stroke').style('stroke', '#05080d').style('stroke-width', 3);
+    const n = svg.append('text').attr('x', 10).attr('y', H - 10).style('fill', '#6b7a8d').style('font-size', '10px');
+    n.text('점 크기 = ' + S.season + '년산 ' + TNAME[S.type] + ' 위판량 · 점을 누르면 그 수협 · 위치는 대략');
   }
 
   // ---------- 차트 ----------
