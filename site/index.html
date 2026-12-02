@@ -70,7 +70,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;back
 .tm-glow::after{filter:blur(6px);opacity:.85;padding:3px}
 @keyframes tmspin{to{--tmang:360deg}}
 @media (prefers-reduced-motion:reduce){.tm-glow::before,.tm-glow::after{animation:none}}
-.tm-map{position:relative;min-height:420px}
+.tm-map{position:relative;min-height:340px}
 #list{max-height:640px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
 #list::-webkit-scrollbar{display:none}
 #list>*{flex-shrink:0}
@@ -145,12 +145,12 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
   </nav>
 
   <div class="tm-grid">
-    <section class="tm-p s5">
+    <section class="tm-p s4">
       <p class="tm-h"><span>MAP · 물김 위판 수협</span><span>점을 누르면 오른쪽에 그 수협</span></p>
       <div class="tm-map" id="map"></div>
     </section>
 
-    <section class="tm-p s7">
+    <section class="tm-p s8">
       <p class="tm-h"><span>일자별 위판 · <b id="ls-sel">—</b></span><span>종류 · 일자 · 수협 · 위판량(망) · 단가(원/망) │ 줄을 누르면 위판장별 내역</span></p>
       <div class="tm-list" id="list"></div>
     </section>
@@ -306,7 +306,9 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
   function mapChart() {
     const el = $('map'); if (!el) return; el.replaceChildren();
     if (!KOREA) { empty(el, '지도를 불러오는 중'); return; }
-    const W = el.clientWidth || 420, H = Math.max(420, Math.min(640, W * 1.3));
+    // 오른쪽 일자별 목록(최근 7일) 높이에 맞춰 지도 높이를 정함
+    const lh = ($('list') && $('list').offsetHeight) || 480;
+    const W = el.clientWidth || 420, H = Math.max(340, Math.min(600, lh - 10, W * 1.2));
     const LAND = { type: 'FeatureCollection', features: KOREA.features.filter((f) => f.properties.name !== '제주특별자치도') };
     // 울릉도·독도까지 넣으면 본토가 작아져서, 화면 맞춤은 서해안~동해안 본토 범위로 함
     const BOX = { type: 'MultiPoint', coordinates: [[125.75, 34.15], [129.6, 34.15], [129.6, 38.62], [125.75, 38.62]] };
