@@ -23,7 +23,7 @@ NS = "15102791/v1"
 OAS_URL = f"https://infuser.odcloud.kr/oas/docs?namespace={NS}"
 API_BASE = f"https://api.odcloud.kr/api/{NS}/"
 START_MONTH = os.environ.get("START_MONTH", "202510")  # 2026년산 시즌 시작(2025년 10월)부터
-PER_PAGE = int(os.environ.get("PER_PAGE", "5000"))
+PER_PAGE = int(os.environ.get("PER_PAGE", "10000"))
 TYPES = {  # 공공데이터 품목명 → 수협 앱 표기
     "810301": "방사무늬김(참·슈퍼물김)",
     "810303": "잇바디돌김(곱창물김)",

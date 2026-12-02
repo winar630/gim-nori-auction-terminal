@@ -34,7 +34,7 @@ jobs:
         continue-on-error: true
         env:
           MOF_SERVICE_KEY: ${{ secrets.MOF_SERVICE_KEY }}
-        run: python scripts/fetch_mof.py
+        run: python -u scripts/fetch_mof.py
 
       - name: 바뀐 자료 저장(commit)
         run: |

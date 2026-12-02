@@ -1,0 +1,67 @@
+{
+ "202510": {
+  "uddi": "uddi:8a94c48b-a66c-4283-a81a-cea35b280143",
+  "laver_rows": 21,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202511": {
+  "uddi": "uddi:d4b5a7ee-cb3c-4e7d-844d-f2822bfffc88",
+  "laver_rows": 489,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202512": {
+  "uddi": "uddi:26dbf9fc-a6d7-4704-bcd0-f5a2740b9dea",
+  "laver_rows": 1038,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202601": {
+  "uddi": "uddi:cd99ae19-8781-41a7-87b0-f09d57722fa2",
+  "laver_rows": 872,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202602": {
+  "uddi": "uddi:e70246c4-cf52-4de9-bd1b-c0d653f44377",
+  "laver_rows": 755,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202603": {
+  "uddi": "uddi:5dd47635-1daa-4918-86a8-ea55d32bef20",
+  "laver_rows": 980,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202604": {
+  "uddi": "uddi:f18fc6f1-cb13-422b-85f1-92b5daaddb85",
+  "laver_rows": 424,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202605": {
+  "uddi": "uddi:2831fd16-4c95-46e9-a200-ab37fc5eb347",
+  "laver_rows": 27,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202606": {
+  "uddi": "uddi:af6a6206-9628-43fd-a56f-e413091139ee",
+  "laver_rows": 0,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202607": {
+  "uddi": "uddi:75c94894-0fc2-4321-b5ef-85c7ae41bbbe",
+  "laver_rows": 0,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202608": {
+  "uddi": "uddi:8e543159-83ba-4778-b2cd-a4ab4e871c40",
+  "laver_rows": 0,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202609": {
+  "uddi": "uddi:1fcdf4f9-247c-4b5e-b741-a4861e38f2a4",
+  "laver_rows": 0,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ },
+ "202610": {
+  "uddi": "uddi:7d91de46-7680-4394-baab-f8a5f0d83d78",
+  "laver_rows": 8,
+  "fetched_at": "2026-12-02 (브라우저에서 월별 CSV 파일로 집계해 넣음)"
+ }
+}
