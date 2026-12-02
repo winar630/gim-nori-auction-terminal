@@ -60,8 +60,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;back
 .tm-legend{display:flex;gap:14px;font-size:11px;color:var(--mu);margin-top:2px}
 .tm-legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
 .tm-scroll{max-height:340px;overflow:auto}
-.tm-map{position:relative;min-height:360px}
-#list{max-height:560px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+.tm-map{position:relative;min-height:420px}
+#list{max-height:640px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
 #list::-webkit-scrollbar{display:none}
 #list>*{flex-shrink:0}
 .tm-more{color:var(--mu);font-size:11px;text-align:center;padding:10px 0;margin:0}
@@ -296,11 +296,14 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
   function mapChart() {
     const el = $('map'); if (!el) return; el.replaceChildren();
     if (!KOREA) { empty(el, '지도를 불러오는 중'); return; }
-    const W = el.clientWidth || 420, H = Math.max(360, Math.min(560, W * 1.25));
-    const proj = d3.geoMercator().fitExtent([[8, 8], [W - 8, H - 8]], KOREA);
+    const W = el.clientWidth || 420, H = Math.max(420, Math.min(640, W * 1.3));
+    const LAND = { type: 'FeatureCollection', features: KOREA.features.filter((f) => f.properties.name !== '제주특별자치도') };
+    // 울릉도·독도까지 넣으면 본토가 작아져서, 화면 맞춤은 서해안~동해안 본토 범위로 함
+    const BOX = { type: 'MultiPoint', coordinates: [[125.75, 34.15], [129.6, 34.15], [129.6, 38.62], [125.75, 38.62]] };
+    const proj = d3.geoMercator().fitExtent([[2, 4], [W - 2, H - 22]], BOX);
     const path = d3.geoPath(proj);
-    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', '대한민국 지도 위 물김 위판 수협 위치와 이번 시즌 위판량');
-    svg.append('g').selectAll('path').data(KOREA.features).join('path').attr('d', path)
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).style('overflow', 'hidden').attr('role', 'img').attr('aria-label', '대한민국 지도 위 물김 위판 수협 위치와 이번 시즌 위판량');
+    svg.append('g').selectAll('path').data(LAND.features).join('path').attr('d', path)
       .style('fill', '#0f1a26').style('stroke', '#2a3a4d').style('stroke-width', 0.7);
     const base = R.filter((r) => r.season === S.season && typeOk(r));
     const kg = d3.rollup(base, (g) => d3.sum(g, (r) => r.kg), (r) => r.coop);
@@ -326,8 +329,8 @@ table.tm-t{width:100%;border-collapse:collapse;font-size:12px}
     g.selectAll('text').data(lab).join('text').attr('x', (d) => d.x + rad(d.kg) + 3).attr('y', (d) => d.y + 3)
       .text((d) => d.c.replace('수협', '')).style('fill', (d) => (d.c === S.coop ? '#fff' : '#c9d4e1')).style('font-size', '11px').style('pointer-events', 'none')
       .style('paint-order', 'stroke').style('stroke', '#05080d').style('stroke-width', 3);
-    const n = svg.append('text').attr('x', 10).attr('y', H - 10).style('fill', '#6b7a8d').style('font-size', '11px');
-    n.text('점 크기 = ' + S.season + '년산 ' + TNAME[S.type] + ' 위판량 · 점을 누르면 그 수협 · 위치는 대략');
+    const n = svg.append('text').attr('x', W - 6).attr('y', H - 6).attr('text-anchor', 'end').style('fill', '#6b7a8d').style('font-size', '11px');
+    n.text('점 크기 = ' + S.season + '년산 ' + TNAME[S.type] + ' 위판량 · 위치는 대략');
   }
 
   // ---------- 차트 ----------
