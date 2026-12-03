@@ -2,7 +2,7 @@ name: 물김 위판자료 매일 갱신
 
 on:
   schedule:
-    - cron: "43 21 * * *"   # 매일 06:43 KST (정각은 GitHub 예약이 몰려 밀리기 쉬워 비켜 둠)
+    - cron: "43 21 * * *"   # 매일 06:43 KST ( 정각은 GitHub 예약이 몰려 밀리기 쉬워 비켜 둠 )
     - cron: "43 9 * * *"    # 매일 18:43 KST
   workflow_dispatch: {}
 
