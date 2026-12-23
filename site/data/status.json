@@ -1,6 +1,6 @@
 {
- "updated_at": "2026-12-23 02:14",
- "latest_date": "2026-12-22",
+ "updated_at": "2026-12-23 10:46",
+ "latest_date": "2026-12-23",
  "latest_file_month": "202610",
  "monthly_last_date": "2026-10-31",
  "months": [
@@ -18,7 +18,7 @@
   "202609",
   "202610"
  ],
- "rows": 5748,
+ "rows": 5749,
  "failed": [
   "202611"
  ]
